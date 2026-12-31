@@ -75,6 +75,23 @@ describe('habits', () => {
     expect(await only()).toMatchObject({ count: 2, done: false, streak: 1 });
   });
 
+  it('shows the last seven days, ending today', async () => {
+    await habits.addHabit(records, 'Read');
+    const habit = await only();
+    for (const day of ['2026-12-25', '2026-12-26', TODAY]) await habits.check(records, habit, day);
+    const { week } = await only();
+    expect(week.map(({ day }) => day)).toEqual([
+      '2026-12-26',
+      '2026-12-27',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      TODAY,
+    ]);
+    expect(week.map(({ done }) => done)).toEqual([true, false, false, false, false, false, true]);
+  });
+
   it('takes back only the habit and day asked for', async () => {
     await habits.addHabit(records, 'Read');
     await habits.addHabit(records, 'Run');

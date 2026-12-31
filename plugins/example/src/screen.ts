@@ -15,6 +15,10 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/** The first letter of the day's name, in the person's language. */
+const weekday = (day: string) =>
+  new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'narrow' });
+
 const field = (label: string, input: HTMLInputElement, className = 'field') =>
   el('label', { className }, label, input);
 
@@ -50,6 +54,7 @@ function row(sdk: Sdk, act: (change: () => Promise<void>) => void) {
   const name = el('h3', { className: 'habit-name' });
   const streakText = el('p', { className: 'habit-streak' });
   const info = el('div', { className: 'habit-info' }, name, streakText);
+  const week = el('div', { className: 'week', role: 'img' });
 
   const box = el('input', { type: 'checkbox' });
   const yesNo = el('label', { className: 'check' }, box, ' Done today');
@@ -67,7 +72,7 @@ function row(sdk: Sdk, act: (change: () => Promise<void>) => void) {
     count,
     el('div', { className: 'steppers' }, remove, add),
   );
-  const primary = el('div', { className: 'habit-main' }, info, yesNo, counted);
+  const primary = el('div', { className: 'habit-main' }, info, week, yesNo, counted);
 
   const newName = el('input', { type: 'text' });
   const rename = entry(
@@ -115,6 +120,13 @@ function row(sdk: Sdk, act: (change: () => Promise<void>) => void) {
       count.textContent = `${habit.count} of ${habit.target} today`;
       remove.disabled = habit.count === 0;
       streakText.textContent = `Streak: ${habit.streak} ${habit.streak === 1 ? 'day' : 'days'}`;
+      week.hidden = habit.archived;
+      week.ariaLabel = `Done on ${habit.week.filter((d) => d.done).length} of the last 7 days`;
+      week.replaceChildren(
+        ...habit.week.map(({ day, done }) =>
+          el('i', { className: done ? 'day day-done' : 'day', textContent: weekday(day) }),
+        ),
+      );
       archive.textContent = habit.archived ? 'Restore' : 'Archive';
     },
   };
@@ -179,7 +191,11 @@ export function screen(root: HTMLElement, sdk: Sdk): () => void {
     const habits = await loadHabits(sdk.records, today);
     // A newer draw started while this one was reading.
     if (turn !== latest) return;
-    date.textContent = `Today is ${today}`;
+    date.textContent = new Date(`${today}T12:00`).toLocaleDateString(undefined, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
     empty.hidden = habits.some((habit) => !habit.archived);
     archive.hidden = !habits.some((habit) => habit.archived);
     for (const [id, { item }] of rows) {

@@ -11,6 +11,13 @@ export function dayBefore(day: string): string {
   return dayOf(new Date(year, month - 1, date - 1));
 }
 
+/** The last seven days, oldest first, ending today. */
+export function lastWeek(today: string): string[] {
+  const days = [today];
+  while (days.length < 7) days.unshift(dayBefore(days[0] as string));
+  return days;
+}
+
 /** Done days in a row up to today. A day that is not over yet does not break the streak. */
 export function streak(done: ReadonlySet<string>, today: string): number {
   let day = done.has(today) ? today : dayBefore(today);

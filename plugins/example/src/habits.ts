@@ -2,7 +2,7 @@
 //   habits  one record per habit. A `target` makes it counted, such as 8 glasses of water.
 //   checks  one record per check. Streaks are calculated from them and never stored.
 import type { Records } from '@sandook/sdk';
-import { streak } from './days.js';
+import { lastWeek, streak } from './days.js';
 
 export interface Habit {
   name: string;
@@ -21,6 +21,8 @@ export interface HabitView extends Habit {
   count: number;
   done: boolean;
   streak: number;
+  /** The last seven days, oldest first, ending today. */
+  week: { day: string; done: boolean }[];
 }
 
 /** `list` returns a page at a time. */
@@ -50,7 +52,14 @@ export async function loadHabits(records: Records, today: string): Promise<Habit
       const needed = data.target ?? 1;
       const doneDays = new Set([...days].filter(([, n]) => n >= needed).map(([day]) => day));
       const count = days.get(today) ?? 0;
-      return { ...data, id, count, done: count >= needed, streak: streak(doneDays, today) };
+      return {
+        ...data,
+        id,
+        count,
+        done: count >= needed,
+        streak: streak(doneDays, today),
+        week: lastWeek(today).map((day) => ({ day, done: doneDays.has(day) })),
+      };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
