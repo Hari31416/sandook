@@ -37,7 +37,7 @@ const ui = (body: string, manifest: object = {}) =>
   });
 
 async function run(url: string, page?: Page) {
-  const own = page ?? (await hostPage(browser.context, app.origin));
+  const own = page ?? (await hostPage(browser.context, app));
   const key = await own.evaluate((u) => window.harness.install(u), url);
   expect(await own.evaluate((k) => window.harness.mount(k), key)).toEqual({ value: undefined });
   const out = await report<{ value?: unknown; error?: string }>(own, key, 'out');
@@ -138,7 +138,7 @@ describe.concurrent('in the frame', () => {
         root.append(button);
       } };`,
     });
-    const page = await hostPage(browser.context, app.origin);
+    const page = await hostPage(browser.context, app);
     const key = await page.evaluate((u) => window.harness.install(u), url);
     await page.evaluate((k) => window.harness.mount(k), key);
     const chooser = page.waitForEvent('filechooser');
@@ -152,7 +152,7 @@ describe.concurrent('in the frame', () => {
   });
 
   it('survives hostile messages sent straight down its port', async () => {
-    const own = await hostPage(browser.context, app.origin);
+    const own = await hostPage(browser.context, app);
     await own.evaluate(() => window.harness.hold());
     const running = run(
       ui(`
@@ -222,18 +222,20 @@ describe.concurrent('in the frame', () => {
 
   it.each([
     // The shipped headers block even a reload of the frame itself.
-    ['the shipped headers', true, 1],
-    // Without that header it loads again, and the new document is still given nothing.
-    ['a frame that can reload', false, 2],
-  ])('gets nothing for a second document: %s', async (_name, allowlist, documents) => {
+    ['the shipped headers', false, 1],
+    // A weaker list, sent only to the iframe where no check sees it, lets the frame load again. The
+    // new document is still given nothing.
+    ['a frame that can reload', true, 2],
+  ])('gets nothing for a second document: %s', async (_name, weakened, documents) => {
     // A server of its own, so only this test's frame requests are counted.
     const own = await appServer({
-      tamper: (path, served) => {
-        if (allowlist || path !== '/frame.html') return served;
-        const headers = { ...served.headers };
-        delete headers['Connection-Allowlist'];
-        return { ...served, headers };
-      },
+      tamper: (role, served, framed) =>
+        weakened && role === 'frame' && framed
+          ? {
+              ...served,
+              headers: { ...served.headers, 'Connection-Allowlist': '(response-origin)' },
+            }
+          : served,
     });
     const page = await browser.context.newPage();
     let inits = 0;
@@ -245,12 +247,14 @@ describe.concurrent('in the frame', () => {
     page.on('console', (message) => void (message.text() === 'init received' && inits++));
     await page.goto(own.origin);
     await page.waitForFunction(() => window.harness);
-    await page.evaluate((u) => window.harness.setup(u), `${own.origin}/frame.html`);
+    await page.evaluate((u) => window.harness.setup(u), own.frameUrl);
 
-    await run(ui(`setTimeout(() => location.reload(), 500); return 1;`), page);
-    await sleep(2000);
-    const served = own.requests.filter((path) => path === '/frame.html').length;
-    expect({ served, inits }).toEqual({ served: documents, inits: 1 });
+    await run(ui(`setTimeout(() => location.reload(), 1000); return 1;`), page);
+    await sleep(3000);
+    expect({ served: own.framed.filter((p) => p.includes('frame')).length, inits }).toEqual({
+      served: documents,
+      inits: 1,
+    });
     // Either way the second load ends the mount.
     expect(await page.locator('iframe').count()).toBe(0);
     await page.close();
@@ -289,15 +293,15 @@ describe.concurrent('in the frame', () => {
 
 describe('a screen that loops', () => {
   it.each([
-    ['the same site', () => app.origin],
-    ['a second site', () => other.origin],
-  ])('leaves the host responsive when the frame is on %s', async (_name, origin) => {
+    ['the same site', false],
+    ['a second site', true],
+  ])('leaves the host responsive when the frame is on %s', async (_name, second) => {
     // A browser of its own: the loop keeps a core busy until it closes.
     const own = await chrome();
-    const frameUrl = `${origin()}/frame.html`;
-    // The host page's frame-src names the frame it allows, so the app server has to match.
-    const host = await appServer({ frameUrl });
-    const page = await hostPage(own.context, host.origin, frameUrl);
+    const frameUrl = second ? other.frameUrl : undefined;
+    // The host page's frame-src names a frame on another site, so the app server has to match.
+    const host = await appServer({ ...(frameUrl && { frameUrl }) });
+    const page = await hostPage(own.context, frameUrl ? { ...host, frameUrl } : host);
     const url = author.publish({
       ui: `var sandookPlugin = { mount(root, sdk) {
         sdk.records.put("report", "out", { value: 1 }).then(() => { for (;;); });

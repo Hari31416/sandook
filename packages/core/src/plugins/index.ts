@@ -3,7 +3,6 @@ export type { Bridge, BridgeOptions } from './bridge.js';
 export { containmentCheck, probeContainment } from './containment.js';
 export type { ContainmentOptions, ContainmentResult } from './containment.js';
 export type { Fetch } from './download.js';
-export { PROBE_DOCUMENT } from './frame/probe-document.js';
 export * from './headers.js';
 export { createLimiter } from './limiter.js';
 export type { Limiter } from './limiter.js';

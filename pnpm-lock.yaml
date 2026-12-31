@@ -26,9 +26,6 @@ importers:
       prettier:
         specifier: 3.10.3
         version: 3.10.3
-      rolldown:
-        specifier: 1.6.0
-        version: 1.6.0
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -121,6 +118,9 @@ importers:
       fake-indexeddb:
         specifier: 6.2.9
         version: 6.2.9
+      rolldown:
+        specifier: 1.6.0
+        version: 1.6.0
 
   packages/sdk:
     dependencies:

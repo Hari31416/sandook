@@ -232,7 +232,10 @@ export function createPlugins(options: PluginsOptions): Plugins {
     const bytes = files?.[name];
     if (!bytes) throw new SdkError('not-found', `The plugin has no ${name} entry.`);
     if (!(await contained())) {
-      throw new SdkError('unsupported', 'This browser cannot contain a plugin.');
+      throw new SdkError(
+        'unsupported',
+        'This plugin cannot run safely here. If you are offline, connect and try again.',
+      );
     }
     const sdk = await options.sdk(key);
     return {
@@ -276,6 +279,7 @@ export function createPlugins(options: PluginsOptions): Plugins {
           url: frameUrl,
           parent: container,
           allow,
+          verify: true,
           title: manifest.name,
           onReload: stop,
         });

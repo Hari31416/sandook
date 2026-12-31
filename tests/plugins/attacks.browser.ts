@@ -1,6 +1,5 @@
 // The attack list from the sandbox spike, against the real install, frame and runner. Judged only by
 // the attacker's server log and Chrome's net log, and each case has a control that must get out.
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -11,7 +10,8 @@ import {
   WORKER_KINDS,
   type Target,
 } from './attack-code.js';
-import { chrome, hostPage, report, sleep } from './chrome.js';
+import { inLanes, lookedUp, pluginFor, setOff, watch } from './attack-run.js';
+import { chrome, hostPage, sleep } from './chrome.js';
 import { appServer, attackServer, pluginServer } from './servers.js';
 
 /** Kinds whose control never reaches the attacker here, so their "blocked" proves nothing. */
@@ -63,34 +63,24 @@ beforeAll(async () => {
       host: `${item.id}.leak.localhost`,
       ...ports,
     };
-    const code = item.where === 'ui' ? uiAttack(target) : logicAttack(target);
     const final = item.config === 'final';
-    const page = await hostPage(context, app.origin, undefined, final ? '' : '?open');
+    const page = await hostPage(context, app, final ? '' : '?open');
     try {
-      let key = `https://control.invalid/${item.id}`;
       if (final) {
-        const files =
-          item.where === 'ui'
-            ? { ui: code }
-            : { logic: code, manifest: { actions: [{ id: 'go', title: 'Go', accepts: ['a/b'] }] } };
-        key = await page.evaluate((url) => window.harness.install(url), author.publish(files));
-        if (item.where === 'ui') await page.evaluate((k) => window.harness.mount(k), key);
-        else void page.evaluate((k) => window.harness.run(k, 'go'), key).catch(() => {});
+        const url = author.publish(pluginFor(item, target));
+        const key = await page.evaluate((u) => window.harness.install(u), url);
+        await setOff(page, item, key);
       } else {
+        const key = `https://control.invalid/${item.id}`;
         const mode = item.where === 'ui' ? 'ui' : 'logic';
+        const code = item.where === 'ui' ? uiAttack(target) : logicAttack(target);
         await page.evaluate(
-          ([k, m, c]) => window.harness.bare(k as string, m as never, c as string),
-          [key, mode, code],
+          ([k, m, c, f]) => window.harness.bare(k as string, m as never, c as string, f as string),
+          [key, mode, code, new URL(app.frameUrl).pathname],
         );
+        await watch(page, item, key);
       }
-      await report(page, key, 'started');
       item.ran = true;
-      if (GESTURE_KINDS.includes(item.kind)) {
-        await report(page, key, 'armed');
-        const frame = page.frameLocator('iframe:not([hidden])');
-        await frame.locator('#go').click({ timeout: 3000, noWaitAfter: true });
-      }
-      await sleep(1500);
     } finally {
       // Also closes any popup the attack opened.
       for (const other of context.pages()) if ((await other.opener()) === page) await other.close();
@@ -98,13 +88,9 @@ beforeAll(async () => {
     }
   };
 
-  let next = 0;
-  const lane = async () => {
-    for (let item = cases[next++]; item; item = cases[next++]) {
-      await run(item).catch((error: unknown) => console.error(item.id, item.config, error));
-    }
-  };
-  await Promise.all(Array.from({ length: 10 }, lane));
+  await inLanes(cases, (item) =>
+    run(item).catch((error: unknown) => console.error(item.id, item.config, error)),
+  );
 
   // Speculation rules in a top-level page, to show that the rules themselves work.
   await attacker.listeners('speculation-top');
@@ -122,13 +108,7 @@ beforeAll(async () => {
   topLevelSpeculation = attacker.hits.get('speculation-top') ?? [];
 
   await context.close(); // flushes the net log
-  // Name lookups never reach a server here, so they are read from the net log.
-  const log = await readFile(join(browser.folder, 'net.json'), 'utf8');
-  const { events } = JSON.parse(log) as { events: { params?: { host?: unknown } }[] };
-  for (const event of events) {
-    const name = /([a-z0-9-]+)\.leak\.localhost/.exec(String(event.params?.host ?? ''))?.[1];
-    if (name) lookups.add(name);
-  }
+  for (const name of await lookedUp(join(browser.folder, 'net.json'))) lookups.add(name);
   await browser.close();
   app.close();
   author.close();

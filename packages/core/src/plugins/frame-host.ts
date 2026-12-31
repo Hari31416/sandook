@@ -1,5 +1,6 @@
 // The host's side of a sandboxed iframe.
 import { SdkError, type Manifest } from '@sandook/sdk';
+import { FRAME_CSP } from './headers.js';
 
 /** How long a served document may take to say it is ready. */
 export const FRAME_TIMEOUT_MS = 10_000;
@@ -29,6 +30,8 @@ export async function openFrame(options: {
   /** The frame loaded a second document. The new one is given nothing. */
   onReload?: () => void;
   timeoutMs?: number;
+  /** The plugin frame: refuse it unless it reports that it is contained. */
+  verify?: boolean;
 }): Promise<SandboxedFrame> {
   const element = document.createElement('iframe');
   element.setAttribute('sandbox', 'allow-scripts');
@@ -53,7 +56,13 @@ export async function openFrame(options: {
         };
         const timer = setTimeout(() => {
           done();
-          reject(new SdkError('internal', 'The frame did not answer.'));
+          // Offline with the document gone from the cache, say.
+          reject(
+            new SdkError(
+              'unsupported',
+              'The plugin frame could not be loaded. If you are offline, connect and try again.',
+            ),
+          );
         }, timeoutMs);
         addEventListener('message', receive);
       });
@@ -71,7 +80,10 @@ export async function openFrame(options: {
   const ready = frame.next('sandook:ready', options.timeoutMs);
   options.parent.append(element);
   try {
-    await ready;
+    const { csp, sealed } = await ready;
+    if (options.verify && (csp !== FRAME_CSP || sealed !== true)) {
+      throw new SdkError('unsupported', 'The plugin frame arrived without its protection.');
+    }
   } catch (error) {
     frame.remove();
     throw error;

@@ -5,11 +5,45 @@ import {
   createPlugins,
   memoryPluginStore,
   probeContainment,
+  type InstalledPlugin,
   type Plugins,
+  type PluginStore,
 } from '../../packages/core/src/plugins/index.js';
 import { createFakeCore, fakeShellHooks } from '../../packages/core/src/testing/index.js';
 
-const store = memoryPluginStore();
+// Offline tests reload the page, so with "?keep" the installed plugins live on in localStorage.
+const store = location.search.includes('keep') ? keptStore() : memoryPluginStore();
+
+function keptStore(): PluginStore {
+  type Kept = [InstalledPlugin, Partial<Record<string, number[]>>];
+  const read = (): Kept[] => JSON.parse(localStorage.getItem('plugins') ?? '[]') as Kept[];
+  const write = (all: Kept[]) => localStorage.setItem('plugins', JSON.stringify(all));
+  const without = (key: string) => read().filter(([plugin]) => plugin.key !== key);
+  const find = (key: string) => read().find(([plugin]) => plugin.key === key);
+  return {
+    ...memoryPluginStore(),
+    list: async () => read().map(([plugin]) => plugin),
+    get: async (key) => find(key)?.[0],
+    files: async (key) => {
+      const files = find(key)?.[1];
+      return (
+        files &&
+        Object.fromEntries(
+          Object.entries(files).map(([name, bytes]) => [name, new Uint8Array(bytes ?? [])]),
+        )
+      );
+    },
+    save: async (plugin, files) =>
+      write([
+        ...without(plugin.key),
+        [
+          plugin,
+          Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, [...bytes]])),
+        ],
+      ]),
+    delete: async (key) => write(without(key)),
+  };
+}
 const picks: boolean[] = [];
 /** While holding, a file dialog never closes, until the test releases them. */
 const held: (() => void)[] = [];
@@ -72,6 +106,13 @@ const harness = {
       changed: () => {},
       frameUrl,
     });
+    for (const plugin of await store.list()) await register(plugin.key);
+  },
+
+  /** Registers a service worker, so the next visit works with the server gone. */
+  async keepShell() {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
   },
 
   async install(url: string) {
@@ -124,10 +165,10 @@ const harness = {
    * The positive control: the same frame bootstrap and plugin code in an iframe with no sandbox, from
    * a document with none of the headers. Never something production code can do.
    */
-  async bare(key: string, mode: 'ui' | 'logic', code: string) {
+  async bare(key: string, mode: 'ui' | 'logic', code: string, framePath: string) {
     await register(key);
     const iframe = document.createElement('iframe');
-    iframe.src = '/bare/frame.html';
+    iframe.src = `/bare${framePath}`;
     const ready = new Promise<void>((resolve) => {
       addEventListener('message', function receive(event) {
         if (event.source !== iframe.contentWindow || event.data?.type !== 'sandook:ready') return;

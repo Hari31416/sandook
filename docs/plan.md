@@ -82,7 +82,12 @@ The sandbox spike settled these points:
 - **Host calls for downloads.** The sandbox blocks them, so the SDK has `files.export`.
 - **API shape.** Bulk calls for records, Blob or File for file data. Limit calls in flight and storage, not message rate.
 
-Not tested yet: speculation rules, Edge, and a deployed host. Installing plugins from strangers stays behind a developer setting until those are checked.
+- **Proof before running.** The host checks the frame's headers and tries the allowlist on probe pages. The frame then tests itself before it gets any plugin code. This adds about 0.3 s to each start.
+- **Offline.** A service worker cannot serve a sandboxed frame, so the frame has a content-hashed URL and the HTTP cache keeps it. Offline, an earlier proof for the same browser version and frame stands in. If the cached frame is gone, the plugin does not run until the device is online again.
+
+**Known gap.** If a server sends the iframe a weaker `Connection-Allowlist` than it sends the host's own request, nothing notices. CSP still applies.
+
+Not tested yet: Edge, and a deployed host. Installing plugins from strangers stays behind a developer setting until those are checked. The host must also answer unknown paths with the app page, and a service worker must cache that page together with its headers.
 
 ## Sync
 

@@ -57,7 +57,7 @@ const actions = ['echo', 'wait', 'hang', 'stale', 'crash', 'junk', 'missing'].ma
 }));
 
 async function installed(logic = ACTIONS) {
-  const page = await hostPage(browser.context, app.origin);
+  const page = await hostPage(browser.context, app);
   const url = author.publish({ logic, manifest: { actions } });
   const key = await page.evaluate((u) => window.harness.install(u), url);
   const run = (action: string, timeout?: number) =>

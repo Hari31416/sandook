@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { sandookFrame } from './sandook-frame';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const virtualId = 'virtual:sandook-dev-boot';
@@ -35,7 +36,7 @@ function devBootPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [devBootPlugin(), react(), tailwindcss()],
+  plugins: [devBootPlugin(), sandookFrame(), react(), tailwindcss()],
   server: {
     port: 5173,
     strictPort: false,

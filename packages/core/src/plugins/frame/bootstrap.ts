@@ -6,7 +6,10 @@
 // do not load in an opaque origin, so entries cannot import other files.
 import type { UiEntry } from '@sandook/sdk';
 import { connect } from '@sandook/sdk/client';
-import type { FrameInit } from './messages.js';
+import type { FrameInit, FrameReady } from './messages.js';
+
+/** An unprotected document shows a candidate within a few milliseconds. */
+const WEBRTC_WAIT_MS = 300;
 
 /** The worker runtime, bundled ahead of this file. */
 declare const __WORKER_SOURCE__: string;
@@ -36,4 +39,41 @@ addEventListener('message', function init(event: MessageEvent<FrameInit | undefi
   entry?.mount(root, sdk);
 });
 
-parent.postMessage({ type: 'sandook:ready' }, '*');
+// The host's own checks cannot see which headers this very document arrived with, which may be from
+// the cache. So it tries itself out, before any plugin code is here.
+
+function policy(): Promise<string | null> {
+  return new Promise((resolve) => {
+    addEventListener('securitypolicyviolation', (event) => resolve(event.originalPolicy), {
+      once: true,
+    });
+    setTimeout(() => resolve(null), WEBRTC_WAIT_MS);
+    // Refused by `connect-src`, which names the policy.
+    fetch('https://sandook.invalid/').catch(() => {});
+  });
+}
+
+/** CSP does not cover WebRTC. With the header, no candidate is found and gathering never ends. */
+async function webrtcSealed(): Promise<boolean> {
+  const connection = new RTCPeerConnection();
+  try {
+    let candidate = false;
+    const gathered = new Promise<void>((resolve) => {
+      connection.onicecandidate = () => {
+        candidate = true;
+        resolve();
+      };
+      setTimeout(resolve, WEBRTC_WAIT_MS);
+    });
+    connection.createDataChannel('');
+    await connection.setLocalDescription(await connection.createOffer());
+    await gathered;
+    return !candidate && connection.iceGatheringState !== 'complete';
+  } finally {
+    connection.close();
+  }
+}
+
+void Promise.all([policy(), webrtcSealed().catch(() => false)]).then(([csp, sealed]) =>
+  parent.postMessage({ type: 'sandook:ready', csp, sealed } satisfies FrameReady, '*'),
+);

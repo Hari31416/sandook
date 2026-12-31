@@ -2,20 +2,12 @@
 import { createSocket } from 'node:dgram';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { createServer as createTcp, type AddressInfo, type Socket } from 'node:net';
-import { rolldown } from 'rolldown';
-import { buildFrameDocument } from '../../packages/core/src/plugins/frame/build.js';
-import { PROBE_DOCUMENT } from '../../packages/core/src/plugins/frame/probe-document.js';
 import {
-  FRAME_HEADERS,
-  FRAME_PATH,
-  hostHeaders,
-  PROBE_CONTROL_HEADERS,
-  PROBE_CONTROL_PATH,
-  PROBE_HEADERS,
-  PROBE_PATH,
-  PROBE_TARGET_HEADERS,
-  PROBE_TARGET_PATH,
-} from '../../packages/core/src/plugins/headers.js';
+  buildFrameFiles,
+  bundle,
+  type FrameFiles,
+} from '../../packages/core/src/plugins/frame/build.js';
+import { hostHeaders } from '../../packages/core/src/plugins/headers.js';
 
 const listen = (server: Server, host: string) =>
   new Promise<number>((resolve) =>
@@ -27,89 +19,101 @@ const close = (server: Server) => () => {
   server.close();
 };
 
-let built: Promise<[string, string]> | undefined;
+let built: Promise<[string, FrameFiles]> | undefined;
 
-async function buildScripts(): Promise<[string, string]> {
-  const input = decodeURIComponent(new URL('./harness.ts', import.meta.url).pathname);
-  const bundle = await rolldown({
-    input,
-    platform: 'browser',
-    // A bundle with a missing module would only fail later, inside the browser.
-    onLog: (level, log) => {
-      if (level === 'warn') throw new Error(log.message);
-    },
-  });
-  const { output } = await bundle.generate({ format: 'iife' });
-  await bundle.close();
-  return [output[0].code, await buildFrameDocument()];
-}
+const buildAll = () =>
+  Promise.all([
+    bundle(decodeURIComponent(new URL('./harness.ts', import.meta.url).pathname)),
+    buildFrameFiles(),
+  ]);
+
+/** Enough of a shell's service worker to start the host page with no server. */
+const SERVICE_WORKER = `
+const SHELL = ["/?keep", "/harness.js"];
+addEventListener("install", (event) => event.waitUntil(caches.open("shell").then((c) => c.addAll(SHELL))));
+addEventListener("activate", (event) => event.waitUntil(clients.claim()));
+addEventListener("fetch", (event) => {
+  event.respondWith(caches.match(event.request).then((kept) => kept ?? fetch(event.request)));
+});
+`;
 
 export interface Page {
   headers: Record<string, string>;
   body: string;
 }
 
+export type Role = 'host' | 'frame' | 'probe' | 'control' | 'target' | 'other';
+
 export interface AppServer {
   origin: string;
+  /** The hashed URL of the frame document on this server. */
+  frameUrl: string;
   /** Paths asked for, with their query. */
   requests: string[];
+  /** Paths asked for by an iframe's own navigation. */
+  framed: string[];
   close(): void;
 }
 
 /**
  * Serves the harness page, the frame and the probes. `tamper` lets a test break the deployment:
- * change a page's headers, or return undefined for a 404.
+ * change a page's headers, or return undefined for a 404. `framed` is true when an iframe is asking,
+ * false for the host's own `fetch`.
  */
 export async function appServer(
   options: {
     address?: 'localhost' | '127.0.0.1';
+    /** The frame is on another server, so the host page has to name it. */
     frameUrl?: string;
-    tamper?: (path: string, page: Page) => Page | undefined;
+    tamper?: (role: Role, page: Page, framed: boolean) => Page | undefined;
   } = {},
 ): Promise<AppServer> {
   const address = options.address ?? 'localhost';
-  const [harness, frame] = await (built ??= buildScripts());
+  const [harness, frame] = await (built ??= buildAll());
   const requests: string[] = [];
+  const framed: string[] = [];
   let origin = '';
+  const roles = ['frame', 'probe', 'control', 'target'] as const;
+  // `buildFrameFiles` lists them in this order, the frame first.
+  const served = new Map<string, [Role, Page]>(
+    frame.files.map((file, i) => [file.path, [roles[i] ?? 'other', file]]),
+  );
+  const document = served.get(frame.framePath)?.[1];
 
-  function route(url: URL): Page | undefined {
+  function route(url: URL): [Role, Page] | undefined {
     const html = { 'Content-Type': 'text/html; charset=utf-8' };
-    const frameUrl = options.frameUrl ?? origin + FRAME_PATH;
     switch (url.pathname) {
       case '/': {
         const body =
           '<!doctype html><meta charset="utf-8"><body><script src="/harness.js"></script>';
         // "open" is the control: a host page that restricts nothing.
-        const headers = url.searchParams.has('open') ? {} : hostHeaders(frameUrl);
-        return { headers: { ...html, ...headers }, body };
+        const headers = url.searchParams.has('open') ? {} : hostHeaders(options.frameUrl);
+        return ['host', { headers: { ...html, ...headers }, body }];
       }
       case '/harness.js':
-        return { headers: { 'Content-Type': 'text/javascript' }, body: harness };
-      case FRAME_PATH:
-        return { headers: FRAME_HEADERS, body: frame };
-      case `/bare${FRAME_PATH}`:
-        return { headers: html, body: frame };
-      case PROBE_PATH:
-        return { headers: PROBE_HEADERS, body: PROBE_DOCUMENT };
-      case PROBE_CONTROL_PATH:
-        return { headers: PROBE_CONTROL_HEADERS, body: PROBE_DOCUMENT };
-      case PROBE_TARGET_PATH:
-        return { headers: PROBE_TARGET_HEADERS, body: 'ok' };
+        return ['other', { headers: { 'Content-Type': 'text/javascript' }, body: harness }];
+      case '/sw.js':
+        return ['other', { headers: { 'Content-Type': 'text/javascript' }, body: SERVICE_WORKER }];
+      case `/bare${frame.framePath}`:
+        return ['other', { headers: html, body: document?.body ?? '' }];
       default:
-        return undefined;
+        return served.get(url.pathname);
     }
   }
 
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', origin);
+    const fromFrame = request.headers['sec-fetch-dest'] === 'iframe';
     requests.push(url.pathname + url.search);
-    let page = route(url);
-    if (page && options.tamper) page = options.tamper(url.pathname, page);
+    if (fromFrame) framed.push(url.pathname);
+    const found = route(url);
+    let page = found?.[1];
+    if (found && options.tamper) page = options.tamper(found[0], found[1], fromFrame);
     if (!page) return void response.writeHead(404).end();
     response.writeHead(200, { 'Cache-Control': 'no-store', ...page.headers }).end(page.body);
   });
   origin = `http://${address}:${await listen(server, address)}`;
-  return { origin, requests, close: close(server) };
+  return { origin, frameUrl: origin + frame.framePath, requests, framed, close: close(server) };
 }
 
 export interface PluginFiles {

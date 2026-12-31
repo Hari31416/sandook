@@ -3,9 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, type BrowserContext, type Page } from 'playwright-core';
+import type { AppServer } from './servers.js';
 
-export async function chrome(args: string[] = []) {
-  const folder = await mkdtemp(join(tmpdir(), 'sandook-chrome-'));
+/** `profile` reuses an earlier run's folder, which `close(true)` leaves in place. */
+export async function chrome(args: string[] = [], profile?: string) {
+  const folder = profile ?? (await mkdtemp(join(tmpdir(), 'sandook-chrome-')));
   // A real profile: incognito-like contexts ignore preconnect and dns-prefetch, which hides leaks.
   const context: BrowserContext = await chromium.launchPersistentContext(join(folder, 'profile'), {
     channel: 'chrome',
@@ -16,23 +18,18 @@ export async function chrome(args: string[] = []) {
   return {
     folder,
     context,
-    async close() {
+    async close(keep = false) {
       await context.close();
-      await rm(folder, { recursive: true, force: true });
+      if (!keep) await rm(folder, { recursive: true, force: true });
     },
   };
 }
 
-export async function hostPage(
-  context: BrowserContext,
-  origin: string,
-  frameUrl = `${origin}/frame.html`,
-  query = '',
-): Promise<Page> {
+export async function hostPage(context: BrowserContext, app: AppServer, query = ''): Promise<Page> {
   const page = await context.newPage();
-  await page.goto(`${origin}/${query}`);
+  await page.goto(`${app.origin}/${query}`);
   await page.waitForFunction(() => window.harness);
-  await page.evaluate((url) => window.harness.setup(url), frameUrl);
+  await page.evaluate((url) => window.harness.setup(url), app.frameUrl);
   return page;
 }
 

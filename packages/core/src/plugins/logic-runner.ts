@@ -102,6 +102,7 @@ function start<T>(
       url: options.frameUrl,
       parent: document.body,
       hidden: true,
+      verify: true,
       ...(options.allow && { allow: options.allow }),
     }).then(
       (opened) => {
