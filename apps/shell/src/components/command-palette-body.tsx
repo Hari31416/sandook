@@ -235,8 +235,8 @@ export function CommandPaletteBody({
 
   return (
     <div onKeyDown={onKeyDown}>
-      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
+        <Search className="h-4.5 w-4.5 shrink-0 text-primary" aria-hidden="true" />
         <input
           ref={inputRef}
           role="combobox"
@@ -247,9 +247,9 @@ export function CommandPaletteBody({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search apps and records..."
-          className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="w-full bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none"
         />
-        <kbd className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+        <kbd className="rounded-[6px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
           Esc
         </kbd>
       </div>
@@ -260,13 +260,13 @@ export function CommandPaletteBody({
         className="max-h-[min(60vh,420px)] overflow-y-auto p-2"
       >
         {searchError ? (
-          <p role="alert" className="px-2 py-2 text-xs text-destructive">
+          <p role="alert" className="px-3 py-2 text-xs font-medium text-destructive">
             {searchError}
           </p>
         ) : null}
 
         {items.length === 0 && !searching ? (
-          <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+          <p className="px-3 py-9 text-center text-sm text-muted-foreground">
             No matching apps or records.
           </p>
         ) : null}
@@ -279,7 +279,7 @@ export function CommandPaletteBody({
 
           return (
             <div key={group} className="pb-2 last:pb-0">
-              <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80">
                 {group}
               </div>
               {entries.map(({ item, index }) => {
@@ -293,27 +293,27 @@ export function CommandPaletteBody({
                     aria-selected={active}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={item.run}
-                    className={`flex w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left text-sm transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11 ${
+                    className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11 ${
                       active ? 'bg-primary-soft text-foreground' : 'text-foreground hover:bg-muted'
                     }`}
                   >
                     {item.group === 'Apps' ? (
                       <AppIcon app={item.app} size="sm" />
                     ) : item.group === 'Actions for file' ? (
-                      <FileUp className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-primary-soft text-primary">
+                        <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
                     ) : item.group === 'Shell' ? (
-                      <Settings
-                        className="h-4 w-4 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-muted text-muted-foreground">
+                        <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
                     ) : (
-                      <Search
-                        className="h-4 w-4 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-muted text-muted-foreground">
+                        <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{item.label}</div>
+                      <div className="truncate font-semibold">{item.label}</div>
                       {item.group === 'Search results' && item.snippet ? (
                         <div className="truncate text-xs text-muted-foreground">{item.snippet}</div>
                       ) : null}
@@ -321,7 +321,7 @@ export function CommandPaletteBody({
                     <span className="shrink-0 text-xs text-muted-foreground">{item.meta}</span>
                     {active ? (
                       <CornerDownLeft
-                        className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                        className="h-3.5 w-3.5 shrink-0 text-primary"
                         aria-hidden="true"
                       />
                     ) : null}

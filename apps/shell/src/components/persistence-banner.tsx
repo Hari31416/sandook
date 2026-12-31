@@ -15,7 +15,7 @@ export function PersistenceBanner({
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-col gap-3 border-b border-border bg-warning-soft px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6"
+      className="flex flex-col gap-3 border-b border-warning/25 bg-warning-soft px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6"
     >
       <div className="flex flex-col gap-0.5 text-foreground">
         <p>This browser may clear your stored data when disk space runs low.</p>

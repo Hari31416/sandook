@@ -102,7 +102,7 @@ function LazyErrorFallback({
   const card = (
     <div
       role="alert"
-      className="flex flex-col gap-3 rounded-md border border-destructive/40 bg-card p-5 text-sm text-foreground"
+      className="flex flex-col gap-3 rounded-lg border border-destructive/35 bg-card p-5 text-sm text-foreground shadow-[var(--sandook-shadow-md)]"
       onClick={variant === 'overlay' ? (event) => event.stopPropagation() : undefined}
     >
       <p>{message}</p>

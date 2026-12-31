@@ -1,10 +1,12 @@
 @import '@fontsource/mukta/latin-400.css';
 @import '@fontsource/mukta/latin-500.css';
 @import '@fontsource/mukta/latin-600.css';
+@import '@fontsource/mukta/latin-700.css';
+@import '@fontsource/mukta/latin-800.css';
 @import '@fontsource/mukta/devanagari-400.css';
 @import '@fontsource/mukta/devanagari-500.css';
 @import '@fontsource/mukta/devanagari-600.css';
-@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/mukta/devanagari-700.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@sandook/ui/tokens.css';
@@ -22,6 +24,134 @@
 
 .wordmark {
   font-family: var(--sandook-font-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: -0.025em;
+}
+
+.sandook-canvas {
+  background-color: var(--sandook-bg);
+  background-image:
+    radial-gradient(circle at 92% -6%, var(--sandook-canvas-glow-1), transparent 44%),
+    radial-gradient(circle at 6% 98%, var(--sandook-canvas-glow-2), transparent 40%),
+    radial-gradient(var(--sandook-canvas-dot) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    22px 22px;
+  background-position:
+    0 0,
+    0 0,
+    0 0;
+}
+
+.app-tone-coral {
+  --tone-bg: #fde5da;
+  --tone-fg: #a83518;
+  --tone-border: #f4c0ab;
+  --tone-wash: rgb(253 229 218 / 0.65);
+}
+.app-tone-marigold {
+  --tone-bg: #fef0cc;
+  --tone-fg: #8c5404;
+  --tone-border: #f4d48c;
+  --tone-wash: rgb(254 240 204 / 0.68);
+}
+.app-tone-sage {
+  --tone-bg: #dbf0e6;
+  --tone-fg: #155c41;
+  --tone-border: #aedcc6;
+  --tone-wash: rgb(219 240 230 / 0.65);
+}
+.app-tone-lagoon {
+  --tone-bg: #dff0f8;
+  --tone-fg: #145675;
+  --tone-border: #b2d8eb;
+  --tone-wash: rgb(223 240 248 / 0.65);
+}
+.app-tone-berry {
+  --tone-bg: #f8e1ea;
+  --tone-fg: #942955;
+  --tone-border: #ecb9cd;
+  --tone-wash: rgb(248 225 234 / 0.65);
+}
+.app-tone-indigo {
+  --tone-bg: #e6e7fa;
+  --tone-fg: #3a3d91;
+  --tone-border: #c4c6ef;
+  --tone-wash: rgb(230 231 250 / 0.68);
+}
+
+:root[data-theme='dark'] .app-tone-coral {
+  --tone-bg: #3f2017;
+  --tone-fg: #ffb094;
+  --tone-border: #633223;
+  --tone-wash: rgb(63 32 23 / 0.7);
+}
+:root[data-theme='dark'] .app-tone-marigold {
+  --tone-bg: #3a2a10;
+  --tone-fg: #f8cf71;
+  --tone-border: #5e441b;
+  --tone-wash: rgb(58 42 16 / 0.7);
+}
+:root[data-theme='dark'] .app-tone-sage {
+  --tone-bg: #163026;
+  --tone-fg: #7edcb3;
+  --tone-border: #244e3d;
+  --tone-wash: rgb(22 48 38 / 0.7);
+}
+:root[data-theme='dark'] .app-tone-lagoon {
+  --tone-bg: #142d3a;
+  --tone-fg: #84d0f2;
+  --tone-border: #224b60;
+  --tone-wash: rgb(20 45 58 / 0.7);
+}
+:root[data-theme='dark'] .app-tone-berry {
+  --tone-bg: #391b28;
+  --tone-fg: #f7a3c4;
+  --tone-border: #5e2c42;
+  --tone-wash: rgb(57 27 40 / 0.7);
+}
+:root[data-theme='dark'] .app-tone-indigo {
+  --tone-bg: #222342;
+  --tone-fg: #adb0fb;
+  --tone-border: #393b6b;
+  --tone-wash: rgb(34 35 66 / 0.7);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .app-tone-coral {
+    --tone-bg: #3f2017;
+    --tone-fg: #ffb094;
+    --tone-border: #633223;
+    --tone-wash: rgb(63 32 23 / 0.7);
+  }
+  :root:not([data-theme='light']) .app-tone-marigold {
+    --tone-bg: #3a2a10;
+    --tone-fg: #f8cf71;
+    --tone-border: #5e441b;
+    --tone-wash: rgb(58 42 16 / 0.7);
+  }
+  :root:not([data-theme='light']) .app-tone-sage {
+    --tone-bg: #163026;
+    --tone-fg: #7edcb3;
+    --tone-border: #244e3d;
+    --tone-wash: rgb(22 48 38 / 0.7);
+  }
+  :root:not([data-theme='light']) .app-tone-lagoon {
+    --tone-bg: #142d3a;
+    --tone-fg: #84d0f2;
+    --tone-border: #224b60;
+    --tone-wash: rgb(20 45 58 / 0.7);
+  }
+  :root:not([data-theme='light']) .app-tone-berry {
+    --tone-bg: #391b28;
+    --tone-fg: #f7a3c4;
+    --tone-border: #5e2c42;
+    --tone-wash: rgb(57 27 40 / 0.7);
+  }
+  :root:not([data-theme='light']) .app-tone-indigo {
+    --tone-bg: #222342;
+    --tone-fg: #adb0fb;
+    --tone-border: #393b6b;
+    --tone-wash: rgb(34 35 66 / 0.7);
+  }
 }

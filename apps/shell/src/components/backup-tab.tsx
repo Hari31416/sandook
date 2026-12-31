@@ -123,10 +123,13 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
   };
 
   return (
-    <div className="flex flex-col gap-10">
-      <section className="flex flex-col gap-4" aria-labelledby="export-heading">
+    <div className="flex flex-col gap-5">
+      <section
+        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
+        aria-labelledby="export-heading"
+      >
         <div>
-          <h2 id="export-heading" className="text-base font-medium text-foreground">
+          <h2 id="export-heading" className="text-base font-bold text-foreground">
             Export backup
           </h2>
           <p className="max-w-xl text-sm text-muted-foreground">
@@ -179,11 +182,11 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
       </section>
 
       <section
-        className="flex flex-col gap-4 border-t border-border pt-8"
+        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
         aria-labelledby="restore-heading"
       >
         <div>
-          <h2 id="restore-heading" className="text-base font-medium text-foreground">
+          <h2 id="restore-heading" className="text-base font-bold text-foreground">
             Restore backup
           </h2>
           <p className="max-w-xl text-sm text-muted-foreground">

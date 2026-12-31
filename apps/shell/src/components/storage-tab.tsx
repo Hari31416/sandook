@@ -144,13 +144,16 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
   const totalUnusedBytes = unused.reduce((sum, file) => sum + file.size, 0);
 
   return (
-    <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-3" aria-labelledby="storage-overview-heading">
+    <div className="flex flex-col gap-5">
+      <section
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
+        aria-labelledby="storage-overview-heading"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="storage-overview-heading" className="text-base font-semibold text-foreground">
+          <h2 id="storage-overview-heading" className="text-base font-bold text-foreground">
             Space used
           </h2>
-          <p className="text-sm text-muted-foreground tabular-nums">
+          <p className="text-sm font-medium text-muted-foreground tabular-nums">
             {formatBytes(usedBytes)} used · {formatBytes(availableBytes)} available
           </p>
         </div>
@@ -162,12 +165,12 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
       </section>
 
       <section
-        className="flex flex-col gap-3 border-t border-border pt-6"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
         aria-labelledby="persistence-heading"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <h2 id="persistence-heading" className="text-base font-semibold text-foreground">
+            <h2 id="persistence-heading" className="text-base font-bold text-foreground">
               Browser persistence
             </h2>
             <p className="max-w-xl text-sm text-muted-foreground">
@@ -192,11 +195,11 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
       </section>
 
       <section
-        className="flex flex-col gap-3 border-t border-border pt-6"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
         aria-labelledby="per-app-storage-heading"
       >
         <div>
-          <h2 id="per-app-storage-heading" className="text-base font-semibold text-foreground">
+          <h2 id="per-app-storage-heading" className="text-base font-bold text-foreground">
             Data by app
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -208,7 +211,7 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
         {!usage || usage.apps.length === 0 ? (
           <p className="py-2 text-sm text-muted-foreground">No app data stored yet.</p>
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="flex flex-col gap-2">
             {usage.apps.map((entry) => {
               const fileCount = fileCountForApp(entry.app);
               const parts: string[] = [];
@@ -225,11 +228,11 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
               return (
                 <li
                   key={entry.app}
-                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 rounded-md border border-border bg-background/65 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium text-foreground">
+                      <span className="truncate text-sm font-bold text-foreground">
                         {entry.name}
                       </span>
                       {!entry.installed ? <Badge variant="neutral">Not installed</Badge> : null}
@@ -264,12 +267,12 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
       </section>
 
       <section
-        className="flex flex-col gap-3 border-t border-border pt-6"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
         aria-labelledby="unused-files-heading"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="unused-files-heading" className="text-base font-semibold text-foreground">
+            <h2 id="unused-files-heading" className="text-base font-bold text-foreground">
               Unused files
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -297,17 +300,15 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
         {unused.length === 0 ? (
           <p className="py-2 text-sm text-muted-foreground">No unused files.</p>
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="flex flex-col gap-2">
             {unused.map((file) => (
               <li
                 key={file.id}
-                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-md border border-border bg-background/65 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-medium text-foreground">
-                      {file.name}
-                    </span>
+                    <span className="truncate text-sm font-bold text-foreground">{file.name}</span>
                     {!file.here ? <Badge variant="warning">Not on this device</Badge> : null}
                   </div>
                   <p className="text-xs text-muted-foreground tabular-nums">

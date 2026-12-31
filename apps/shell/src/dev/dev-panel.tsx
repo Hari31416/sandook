@@ -98,7 +98,7 @@ export function DevPanel({
         <div
           role="region"
           aria-label="Dev core controls"
-          className="w-72 rounded-md border border-border-strong bg-card p-3 shadow-sm"
+          className="w-72 rounded-lg border border-border bg-card p-3.5 shadow-[var(--sandook-shadow-md)]"
         >
           <div className="flex items-center justify-between border-b border-border pb-2">
             <span className="font-mono text-xs font-medium text-foreground">Fake core state</span>

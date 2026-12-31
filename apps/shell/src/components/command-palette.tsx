@@ -28,7 +28,7 @@ export function CommandPalette({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showClose={false}
-        className="left-1/2 top-[14vh] max-w-xl -translate-x-1/2 translate-y-0 gap-0 overflow-hidden p-0 sm:p-0"
+        className="left-1/2 top-[14vh] max-w-xl -translate-x-1/2 translate-y-0 gap-0 overflow-hidden rounded-lg p-0 sm:p-0"
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <DialogDescription className="sr-only">

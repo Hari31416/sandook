@@ -84,16 +84,16 @@ export function ChooseActionDialog({
             No installed app accepts all of these items.
           </p>
         ) : (
-          <ul className="flex flex-col gap-px border border-border bg-border">
+          <ul className="flex flex-col gap-2">
             {choices.map((choice) => (
               <li key={`${choice.app}::${choice.action.id}`}>
                 <button
                   type="button"
                   onClick={() => onChoose(choice)}
-                  className="flex w-full items-center justify-between gap-3 bg-card px-3.5 py-3 text-left transition-colors hover:bg-primary-soft cursor-pointer [@media(pointer:coarse)]:min-h-11"
+                  className="flex w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-3 text-left transition-[border-color,background-color,box-shadow] hover:border-primary/40 hover:bg-primary-soft/65 cursor-pointer [@media(pointer:coarse)]:min-h-11"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-foreground">
+                    <div className="truncate text-sm font-bold text-foreground">
                       {choice.action.title}
                     </div>
                     <div className="truncate text-xs text-muted-foreground">{choice.appName}</div>

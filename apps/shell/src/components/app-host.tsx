@@ -100,7 +100,7 @@ export function AppHost({
   if (!app) {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-10 sm:px-8">
-        <h1 className="font-serif text-2xl font-medium text-foreground">App not found</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">App not found</h1>
         <p className="text-sm text-muted-foreground">This app is not installed on this device.</p>
         <div>
           <Button variant="outline" onClick={onBack}>
@@ -118,7 +118,9 @@ export function AppHost({
         className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 py-10 sm:px-8"
         aria-live="polite"
       >
-        <h1 className="font-serif text-2xl font-medium text-foreground">{app.manifest.name}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+          {app.manifest.name}
+        </h1>
         <p className="text-sm text-muted-foreground">
           Updating stored records for this app. It will open when the migration finishes.
         </p>
@@ -129,7 +131,9 @@ export function AppHost({
   if (app.state.status === 'failed') {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-10 sm:px-8">
-        <h1 className="font-serif text-2xl font-medium text-foreground">{app.manifest.name}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+          {app.manifest.name}
+        </h1>
         <div
           role="alert"
           className="rounded-md border border-destructive/40 bg-destructive-soft p-4 text-sm text-destructive"
@@ -149,7 +153,9 @@ export function AppHost({
   if (app.state.status === 'unsupported' || unsupported) {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-10 sm:px-8">
-        <h1 className="font-serif text-2xl font-medium text-foreground">{app.manifest.name}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+          {app.manifest.name}
+        </h1>
         <div
           role="alert"
           className="rounded-md border border-warning/40 bg-warning-soft p-4 text-sm text-warning"
@@ -170,7 +176,9 @@ export function AppHost({
   if (!hasUi) {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-10 sm:px-8">
-        <h1 className="font-serif text-2xl font-medium text-foreground">{app.manifest.name}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+          {app.manifest.name}
+        </h1>
         <p className="text-sm text-muted-foreground">
           This app runs actions in the background and does not have a screen of its own.
         </p>
@@ -194,7 +202,9 @@ export function AppHost({
 
       {mountStatus === 'error' && mountError ? (
         <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-10 sm:px-8">
-          <h1 className="font-serif text-2xl font-medium text-foreground">{app.manifest.name}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+            {app.manifest.name}
+          </h1>
           <div
             role="alert"
             className="flex flex-col gap-3 rounded-md border border-destructive/40 bg-destructive-soft p-4 text-sm text-destructive"

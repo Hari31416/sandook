@@ -49,7 +49,7 @@ export function ActionProgressTray({
         return (
           <div
             key={item.id}
-            className="flex flex-col gap-2 rounded-md border border-border-strong bg-card p-3"
+            className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5 shadow-[var(--sandook-shadow-md)]"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
