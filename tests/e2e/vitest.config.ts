@@ -7,7 +7,7 @@ export default defineConfig({
     include: ['**/*.e2e.ts'],
     globalSetup: ['./build.ts'],
     // Each file has a browser of its own.
-    maxWorkers: 4,
+    maxWorkers: 6,
     testTimeout: 90_000,
     hookTimeout: 60_000,
     expect: { poll: { timeout: 15_000 } },

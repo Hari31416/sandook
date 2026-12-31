@@ -96,7 +96,7 @@ const harness = {
   },
   parseManifest,
 
-  async setup(frameUrl: string) {
+  async setup(frameUrl: string, frameTimeoutMs?: number) {
     await store.setInstallAllowed(true);
     plugins = createPlugins({
       store,
@@ -105,6 +105,7 @@ const harness = {
       deleteData: async () => {},
       changed: () => {},
       frameUrl,
+      ...(frameTimeoutMs !== undefined && { frameTimeoutMs }),
     });
     for (const plugin of await store.list()) await register(plugin.key);
   },

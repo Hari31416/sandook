@@ -1,8 +1,9 @@
-// The page closes in the middle of a restore, and the shell starts again.
+// The page closes in the middle of a restore, and the shell starts again. Each mode has a test file
+// of its own, so the two run side by side.
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { browser, wipe, type Browser } from './browser.js';
 import { arm, cutAfter } from './interrupted.js';
 import {
@@ -30,7 +31,7 @@ let url: string;
 /** 2 habits and 1 check. */
 const DATA = ['Read, done, Streak: 1 day', 'Run, not done, Streak: 0 days'];
 
-beforeAll(async () => {
+async function setup() {
   shell = await shellServer();
   author = await authorServer();
   chrome = await browser(shell.origin);
@@ -46,14 +47,14 @@ beforeAll(async () => {
   await habit(frame, 'Read').getByRole('checkbox').check();
   await shown(habit(frame, 'Read').getByText('Streak: 1 day'));
   await exportBackup(page, file);
-});
+}
 
-afterAll(async () => {
+async function teardown() {
   await chrome?.close();
   await author?.close();
   await shell?.close();
   await rm(folder, { recursive: true, force: true });
-});
+}
 
 /** A device with data of its own, which "replace" is to get rid of. */
 async function otherData() {
@@ -64,11 +65,18 @@ async function otherData() {
   await page.close();
 }
 
-describe('a restore cut short', () => {
-  it.each([
-    ['Merge', async () => {}, []],
-    ['Replace', otherData, ['1 record']],
-  ] as const)('%s: keeps the old data or the new, never part', async (mode, prepare, before) => {
+const MODES = {
+  Merge: { prepare: async () => {}, before: [] as string[] },
+  Replace: { prepare: otherData, before: ['1 record'] },
+};
+
+export function testRestoreCutShort(mode: keyof typeof MODES) {
+  const { prepare, before } = MODES[mode];
+
+  beforeAll(setup);
+  afterAll(teardown);
+
+  it(`a restore cut short, ${mode}: keeps the old data or the new, never part`, async () => {
     let cuts = 0;
     for (let writes = 1; ; writes++) {
       await wipe(chrome.context, shell.origin);
@@ -101,4 +109,4 @@ describe('a restore cut short', () => {
     expect(cuts).toBeGreaterThanOrEqual(2);
     expect(chrome.errors).toEqual([]);
   });
-});
+}

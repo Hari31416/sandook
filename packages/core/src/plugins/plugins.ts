@@ -32,6 +32,8 @@ export interface PluginsOptions {
   /** Absolute URL of the frame document. Put it on a second site to keep a hung plugin apart. */
   frameUrl: string;
   contained?: () => Promise<boolean>;
+  /** How long the containment check and a plugin's screen wait for their frames. */
+  frameTimeoutMs?: number;
   fetch?: Fetch;
   now?: () => number;
 }
@@ -71,8 +73,9 @@ export function createPlugins(options: PluginsOptions): Plugins {
   const { store, frameUrl } = options;
   const fetcher: Fetch = options.fetch ?? ((url, init) => fetch(url, init));
   const now = options.now ?? Date.now;
-  const contained = options.contained ?? containmentCheck({ frameUrl });
-  const spare = spareFrame(frameUrl);
+  const wait = options.frameTimeoutMs !== undefined && { timeoutMs: options.frameTimeoutMs };
+  const contained = options.contained ?? containmentCheck({ frameUrl, ...wait });
+  const spare = spareFrame(frameUrl, options.frameTimeoutMs);
   const offers = new Map<string, Offer>();
   const running = new Map<AppKey, Set<Stop>>();
   const limiters = new Map<AppKey, Limiter>();
@@ -272,7 +275,7 @@ export function createPlugins(options: PluginsOptions): Plugins {
     const ready = allow ? undefined : await spare.take();
     if (ready?.moveTo(parent, shown)) return ready;
     ready?.remove();
-    return openFrame({ url: frameUrl, parent, allow, verify: true, ...shown });
+    return openFrame({ url: frameUrl, parent, allow, verify: true, ...wait, ...shown });
   }
 
   return {

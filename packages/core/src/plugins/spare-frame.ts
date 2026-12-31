@@ -12,7 +12,7 @@ export interface SpareFrame {
 /** An iframe that is moved any other way loads again. */
 const canMove = () => typeof Element !== 'undefined' && 'moveBefore' in Element.prototype;
 
-export function spareFrame(url: string): SpareFrame {
+export function spareFrame(url: string, timeoutMs?: number): SpareFrame {
   let spare: Promise<SandboxedFrame | undefined> | undefined;
   let scheduled = false;
 
@@ -23,6 +23,7 @@ export function spareFrame(url: string): SpareFrame {
       parent: document.body,
       hidden: true,
       verify: true,
+      ...(timeoutMs !== undefined && { timeoutMs }),
       onReload: () => void discard(),
     }).catch(() => {
       if (spare === opened) spare = undefined;

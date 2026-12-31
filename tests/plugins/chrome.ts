@@ -25,11 +25,19 @@ export async function chrome(args: string[] = [], profile?: string) {
   };
 }
 
-export async function hostPage(context: BrowserContext, app: AppServer, query = ''): Promise<Page> {
+export async function hostPage(
+  context: BrowserContext,
+  app: AppServer,
+  query = '',
+  frameTimeoutMs?: number,
+): Promise<Page> {
   const page = await context.newPage();
   await page.goto(`${app.origin}/${query}`);
   await page.waitForFunction(() => window.harness);
-  await page.evaluate((url) => window.harness.setup(url), app.frameUrl);
+  await page.evaluate(([url, ms]) => window.harness.setup(url, ms), [
+    app.frameUrl,
+    frameTimeoutMs,
+  ] as const);
   return page;
 }
 

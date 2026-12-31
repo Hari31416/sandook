@@ -38,8 +38,11 @@ async function goOffline(app: AppServer, install: (page: Page) => Promise<void>,
   return chrome(args, online.folder);
 }
 
-const open = (browser: Awaited<ReturnType<typeof chrome>>, app: AppServer) =>
-  hostPage(browser.context, app, '?keep');
+const open = (
+  browser: Awaited<ReturnType<typeof chrome>>,
+  app: AppServer,
+  frameTimeoutMs?: number,
+) => hostPage(browser.context, app, '?keep', frameTimeoutMs);
 
 const mount = (page: Page, key: string) => page.evaluate((k) => window.harness.mount(k), key);
 
@@ -159,6 +162,12 @@ describe.concurrent('started offline', () => {
 });
 
 describe.concurrent('offline, without what it takes', () => {
+  /**
+   * Shorter than the 10 s a frame gets, since some of these wait for one that never comes. The case
+   * with nothing spoiled has the same limit, so it fails if the limit is what refuses a plugin.
+   */
+  const FRAME_TIMEOUT_MS = 3000;
+
   /** What the host page finds offline after `spoil`, with a plugin that worked online. */
   async function offlineMount(spoil: (page: Page) => Promise<unknown>, use = true) {
     const app = await appServer();
@@ -168,7 +177,7 @@ describe.concurrent('offline, without what it takes', () => {
       async (page) => void (keys = await installBasics(page, use)),
       [],
     );
-    const page = await open(browser, app);
+    const page = await open(browser, app, FRAME_TIMEOUT_MS);
     await spoil(page);
     const { used } = keys as unknown as Keys;
     const outcome = await mount(page, used);
