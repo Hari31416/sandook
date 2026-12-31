@@ -1,7 +1,9 @@
-import type { AppInfo } from '@sandook/core';
+import type { AppInfo, AppKey } from '@sandook/core';
 import { Button, cn } from '@sandook/ui';
 import { Menu, Search } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Paint } from '../personal';
+import { isApplePlatform } from '../format';
 import { readSidebarCollapsed, type SidebarController } from '../sidebar';
 import type { ShellRoute } from '../types';
 import { SandookMark } from './brand-mark';
@@ -27,6 +29,9 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export function ShellLayout({
   apps,
+  pinned,
+  paint,
+  shortcutLabel,
   route,
   attentionCount,
   sidebar,
@@ -36,6 +41,9 @@ export function ShellLayout({
   children,
 }: {
   apps: AppInfo[];
+  pinned: readonly AppKey[];
+  paint: Paint;
+  shortcutLabel: string;
   route: ShellRoute;
   attentionCount: number;
   sidebar?: SidebarController | undefined;
@@ -44,6 +52,7 @@ export function ShellLayout({
   banner?: ReactNode;
   children: ReactNode;
 }) {
+  const mainRef = useRef<HTMLElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [localCollapsed, setLocalCollapsed] = useState<boolean>(() =>
     sidebar ? sidebar.isCollapsed() : readSidebarCollapsed(),
@@ -76,9 +85,7 @@ export function ShellLayout({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
 
-  const isMac =
-    typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
-  const shortcutLabel = isMac ? 'Cmd K' : 'Ctrl K';
+  const isMac = isApplePlatform();
   const toggleShortcutLabel = isMac ? 'Cmd+B' : 'Ctrl+B';
 
   useEffect(() => {
@@ -113,18 +120,27 @@ export function ShellLayout({
           ? 'Needs attention'
           : 'Sandook';
 
+  const place = `${route.view}:${route.view === 'app' ? route.appKey : route.view === 'settings' ? route.tab : ''}`;
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [place]);
+
   return (
-    <div className="flex min-h-dvh w-full bg-background text-foreground">
+    <div
+      data-paint={paint}
+      className="flex h-dvh w-full flex-col overflow-hidden bg-enamel text-foreground lg:flex-row"
+    >
       <aside
         id={DESKTOP_SIDEBAR_ID}
         data-collapsed={localCollapsed ? 'true' : 'false'}
         className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 overflow-hidden border-r border-enamel-seam bg-enamel transition-[width] duration-200 ease-out motion-reduce:transition-none lg:block',
+          'hidden shrink-0 overflow-hidden transition-[width] duration-200 ease-out motion-reduce:transition-none lg:block',
           localCollapsed ? 'w-[68px]' : 'w-64',
         )}
       >
         <SidebarNav
           apps={apps}
+          pinned={pinned}
           route={route}
           attentionCount={attentionCount}
           collapsed={localCollapsed}
@@ -140,7 +156,7 @@ export function ShellLayout({
       {drawerOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-overlay backdrop-blur-[2px] animate-[sandook-fade-in_150ms_ease-out]"
+            className="fixed inset-0 bg-overlay animate-[sandook-fade-in_150ms_ease-out]"
             aria-hidden="true"
             onClick={() => setDrawerOpen(false)}
           />
@@ -148,10 +164,11 @@ export function ShellLayout({
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="relative z-10 h-dvh w-72 max-w-[85vw] border-r border-enamel-seam bg-enamel shadow-[var(--sandook-shadow-lg)]"
+            className="relative z-10 h-dvh w-72 max-w-[85vw] bg-enamel shadow-[var(--sandook-shadow-lg)]"
           >
             <SidebarNav
               apps={apps}
+              pinned={pinned}
               route={route}
               attentionCount={attentionCount}
               collapsed={false}
@@ -165,59 +182,53 @@ export function ShellLayout({
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-enamel-seam bg-enamel/95 px-3 text-enamel-foreground backdrop-blur-sm lg:hidden">
-          <div className="flex min-w-0 items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Open navigation"
-              className="rounded-sm text-enamel-foreground hover:bg-enamel-hover"
-              onClick={() => setDrawerOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-            </Button>
-            <button
-              type="button"
-              onClick={() => onNavigate({ view: 'launcher' })}
-              className="inline-flex min-w-0 items-center gap-2 text-left text-enamel-foreground cursor-pointer focus-visible:outline-ring"
-            >
-              {route.view === 'launcher' ? (
-                <>
-                  <SandookMark className="h-6 w-6" />
-                  <span className="wordmark truncate text-lg font-extrabold leading-none">
-                    Sandook
-                  </span>
-                  <span className="text-xs font-medium leading-none text-primary">संदूक</span>
-                </>
-              ) : (
-                <span className="truncate text-base font-bold">{mobileTitle}</span>
-              )}
-            </button>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Search and commands"
-            className="rounded-sm text-enamel-foreground hover:bg-enamel-hover"
-            onClick={onOpenPalette}
-          >
-            <Search className="h-4 w-4" />
-          </Button>
-        </header>
+      <header className="flex h-14 shrink-0 items-center gap-1 px-2 text-enamel-foreground lg:hidden">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Open navigation"
+          className="text-enamel-foreground hover:bg-enamel-hover focus-visible:outline-primary-warm"
+          onClick={() => setDrawerOpen(true)}
+        >
+          <Menu className="size-5!" aria-hidden="true" />
+        </Button>
+        <button
+          type="button"
+          onClick={() => onNavigate({ view: 'launcher' })}
+          className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-left focus-visible:outline-primary-warm"
+        >
+          {route.view === 'launcher' ? (
+            <>
+              <SandookMark className="h-7 w-7" />
+              <span className="font-display text-[22px] leading-none">Sandook</span>
+            </>
+          ) : (
+            <span className="truncate text-lg font-semibold">{mobileTitle}</span>
+          )}
+        </button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Search and commands"
+          className="text-enamel-foreground hover:bg-enamel-hover focus-visible:outline-primary-warm"
+          onClick={onOpenPalette}
+        >
+          <Search className="size-5!" aria-hidden="true" />
+        </Button>
+      </header>
 
-        {banner}
-
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-xl bg-background lg:my-2 lg:mr-2 lg:rounded-xl">
         <main
+          ref={mainRef}
           className={cn(
-            'min-w-0 flex-1',
-            route.view === 'app'
-              ? 'flex flex-col bg-background'
-              : 'sandook-canvas px-4 py-7 sm:px-8 sm:py-10 lg:px-14 lg:py-12',
+            'min-h-0 min-w-0 flex-1 overflow-y-auto',
+            route.view === 'app' ? 'flex flex-col' : 'px-4 py-7 sm:px-8 lg:px-12 lg:py-10',
           )}
         >
           {children}
         </main>
+        {/* Below, so an app does not move when it appears: Chrome drops clicks in a frame that just moved. */}
+        {banner}
       </div>
     </div>
   );

@@ -20,6 +20,7 @@ export function DevPanel({
     persistence: 'persisted',
     installAllowed: false,
     conflicts: false,
+    many: false,
   });
 
   const patch = (next: Partial<FakeState>) => {
@@ -160,6 +161,13 @@ export function DevPanel({
                 onClick={() => patch({ conflicts: !state.conflicts })}
               >
                 Conflicts
+              </Button>
+              <Button
+                size="sm"
+                variant={state.many ? 'default' : 'outline'}
+                onClick={() => patch({ many: !state.many })}
+              >
+                Many apps
               </Button>
               <Button
                 size="sm"

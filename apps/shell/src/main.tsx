@@ -41,7 +41,7 @@ async function start() {
       <StrictMode>
         <div className="flex min-h-dvh items-center justify-center bg-background p-6 text-foreground">
           <div className="flex max-w-md flex-col gap-3 rounded-md border border-destructive/40 bg-destructive-soft p-5">
-            <h1 className="font-serif text-2xl font-medium">Sandook could not start</h1>
+            <h1 className="font-display text-3xl">Sandook could not start</h1>
             <p className="text-sm text-destructive">{errorMessage(err)}</p>
           </div>
         </div>

@@ -15,7 +15,7 @@ export function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       className={cn(
-        'fixed inset-0 z-50 bg-overlay backdrop-blur-[2px] animate-[sandook-fade-in_150ms_ease-out]',
+        'fixed inset-0 z-50 bg-overlay animate-[sandook-fade-in_150ms_ease-out]',
         className,
       )}
       {...props}
@@ -69,7 +69,7 @@ export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
 export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn('text-xl font-bold leading-tight tracking-tight text-foreground', className)}
+      className={cn('text-2xl font-semibold leading-tight text-foreground', className)}
       {...props}
     />
   );

@@ -136,3 +136,11 @@ export function safeIconUrl(url: string | undefined): string | undefined {
   }
   return undefined;
 }
+
+export function isApplePlatform(): boolean {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
+}
+
+/** Browsers decide this themselves, often without asking, so a refusal has to be said out loud. */
+export const PERSISTENCE_REFUSED =
+  'The browser said no for now. It decides this by itself, and may agree once you have used Sandook for a while. Until then, a backup keeps your data safe.';

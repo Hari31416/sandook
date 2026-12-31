@@ -1,12 +1,7 @@
-@import '@fontsource/mukta/latin-400.css';
-@import '@fontsource/mukta/latin-500.css';
-@import '@fontsource/mukta/latin-600.css';
-@import '@fontsource/mukta/latin-700.css';
-@import '@fontsource/mukta/latin-800.css';
-@import '@fontsource/mukta/devanagari-400.css';
-@import '@fontsource/mukta/devanagari-500.css';
-@import '@fontsource/mukta/devanagari-600.css';
-@import '@fontsource/mukta/devanagari-700.css';
+@import '@fontsource-variable/anek-latin/index.css';
+@import '@fontsource-variable/anek-devanagari/index.css';
+@import '@fontsource/yatra-one/latin-400.css';
+@import '@fontsource/yatra-one/devanagari-400.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@sandook/ui/tokens.css';
@@ -14,144 +9,93 @@
 
 @layer base {
   body {
-    overflow-x: hidden;
-  }
-
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
+    overflow: hidden;
   }
 }
 
-.wordmark {
-  font-family: var(--sandook-font-display);
-  letter-spacing: -0.025em;
+/* The paint on the outside of the trunk. */
+[data-paint='green'] {
+  --sandook-enamel: #0d4a3e;
+  --sandook-enamel-seam: #1f6554;
+  --sandook-enamel-hover: #17594b;
+  --sandook-enamel-muted: #abd0c4;
+}
+[data-paint='blue'] {
+  --sandook-enamel: #1c3178;
+  --sandook-enamel-seam: #334a98;
+  --sandook-enamel-hover: #293f8a;
+  --sandook-enamel-muted: #bdc9f3;
+}
+[data-paint='pink'] {
+  --sandook-enamel: #97144f;
+  --sandook-enamel-seam: #b43a70;
+  --sandook-enamel-hover: #a82660;
+  --sandook-enamel-muted: #f9cede;
+}
+[data-paint='purple'] {
+  --sandook-enamel: #47216a;
+  --sandook-enamel-seam: #633a88;
+  --sandook-enamel-hover: #562e7a;
+  --sandook-enamel-muted: #d8c0ee;
+}
+[data-paint='black'] {
+  --sandook-enamel: #1b201e;
+  --sandook-enamel-seam: #3a423e;
+  --sandook-enamel-hover: #2b322f;
+  --sandook-enamel-muted: #b4c0ba;
 }
 
-.sandook-canvas {
-  background-color: var(--sandook-bg);
-  background-image:
-    radial-gradient(circle at 92% -6%, var(--sandook-canvas-glow-1), transparent 44%),
-    radial-gradient(circle at 6% 98%, var(--sandook-canvas-glow-2), transparent 40%),
-    radial-gradient(var(--sandook-canvas-dot) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    100% 100%,
-    22px 22px;
-  background-position:
-    0 0,
-    0 0,
-    0 0;
+/* The hand-painted border that runs round a trunk's lid: petals between two lines. */
+.trunk-border {
+  height: 15px;
+  border-block: 2px solid var(--sandook-accent-warm);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='11'%3E%3Cpath d='M0 11C2 4 7 1 11 1s9 3 11 10z' fill='%23ffc23d'/%3E%3Ccircle cx='11' cy='7.5' r='2' fill='%23d3246c'/%3E%3C/svg%3E")
+    0 0 / 22px 11px repeat-x;
 }
 
-.app-tone-coral {
-  --tone-bg: #fde5da;
-  --tone-fg: #a83518;
-  --tone-border: #f4c0ab;
-  --tone-wash: rgb(253 229 218 / 0.65);
+/*
+ * Labels. `paper` is the ground, `ink` the pattern and `spot` its second colour. `on` is text on the
+ * paper. They are printed colours, so they stay the same in the dark theme.
+ */
+.label-pink {
+  --label-paper: #cf2468;
+  --label-ink: #ffb3cf;
+  --label-spot: #ffc94a;
+  --label-on: #ffffff;
 }
-.app-tone-marigold {
-  --tone-bg: #fef0cc;
-  --tone-fg: #8c5404;
-  --tone-border: #f4d48c;
-  --tone-wash: rgb(254 240 204 / 0.68);
+.label-yellow {
+  --label-paper: #f7b21b;
+  --label-ink: #c8421a;
+  --label-spot: #fff1c4;
+  --label-on: #4a1f00;
 }
-.app-tone-sage {
-  --tone-bg: #dbf0e6;
-  --tone-fg: #155c41;
-  --tone-border: #aedcc6;
-  --tone-wash: rgb(219 240 230 / 0.65);
+.label-teal {
+  --label-paper: #0a7480;
+  --label-ink: #8fe3dd;
+  --label-spot: #ffb52e;
+  --label-on: #ffffff;
 }
-.app-tone-lagoon {
-  --tone-bg: #dff0f8;
-  --tone-fg: #145675;
-  --tone-border: #b2d8eb;
-  --tone-wash: rgb(223 240 248 / 0.65);
+.label-red {
+  --label-paper: #c9381a;
+  --label-ink: #ffd08a;
+  --label-spot: #fff3da;
+  --label-on: #ffffff;
 }
-.app-tone-berry {
-  --tone-bg: #f8e1ea;
-  --tone-fg: #942955;
-  --tone-border: #ecb9cd;
-  --tone-wash: rgb(248 225 234 / 0.65);
+.label-purple {
+  --label-paper: #5c2b8c;
+  --label-ink: #cda6f2;
+  --label-spot: #ff8fb4;
+  --label-on: #ffffff;
 }
-.app-tone-indigo {
-  --tone-bg: #e6e7fa;
-  --tone-fg: #3a3d91;
-  --tone-border: #c4c6ef;
-  --tone-wash: rgb(230 231 250 / 0.68);
+.label-blue {
+  --label-paper: #2647a8;
+  --label-ink: #a9c0ff;
+  --label-spot: #ffd45e;
+  --label-on: #ffffff;
 }
-
-:root[data-theme='dark'] .app-tone-coral {
-  --tone-bg: #3f2017;
-  --tone-fg: #ffb094;
-  --tone-border: #633223;
-  --tone-wash: rgb(63 32 23 / 0.7);
-}
-:root[data-theme='dark'] .app-tone-marigold {
-  --tone-bg: #3a2a10;
-  --tone-fg: #f8cf71;
-  --tone-border: #5e441b;
-  --tone-wash: rgb(58 42 16 / 0.7);
-}
-:root[data-theme='dark'] .app-tone-sage {
-  --tone-bg: #163026;
-  --tone-fg: #7edcb3;
-  --tone-border: #244e3d;
-  --tone-wash: rgb(22 48 38 / 0.7);
-}
-:root[data-theme='dark'] .app-tone-lagoon {
-  --tone-bg: #142d3a;
-  --tone-fg: #84d0f2;
-  --tone-border: #224b60;
-  --tone-wash: rgb(20 45 58 / 0.7);
-}
-:root[data-theme='dark'] .app-tone-berry {
-  --tone-bg: #391b28;
-  --tone-fg: #f7a3c4;
-  --tone-border: #5e2c42;
-  --tone-wash: rgb(57 27 40 / 0.7);
-}
-:root[data-theme='dark'] .app-tone-indigo {
-  --tone-bg: #222342;
-  --tone-fg: #adb0fb;
-  --tone-border: #393b6b;
-  --tone-wash: rgb(34 35 66 / 0.7);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .app-tone-coral {
-    --tone-bg: #3f2017;
-    --tone-fg: #ffb094;
-    --tone-border: #633223;
-    --tone-wash: rgb(63 32 23 / 0.7);
-  }
-  :root:not([data-theme='light']) .app-tone-marigold {
-    --tone-bg: #3a2a10;
-    --tone-fg: #f8cf71;
-    --tone-border: #5e441b;
-    --tone-wash: rgb(58 42 16 / 0.7);
-  }
-  :root:not([data-theme='light']) .app-tone-sage {
-    --tone-bg: #163026;
-    --tone-fg: #7edcb3;
-    --tone-border: #244e3d;
-    --tone-wash: rgb(22 48 38 / 0.7);
-  }
-  :root:not([data-theme='light']) .app-tone-lagoon {
-    --tone-bg: #142d3a;
-    --tone-fg: #84d0f2;
-    --tone-border: #224b60;
-    --tone-wash: rgb(20 45 58 / 0.7);
-  }
-  :root:not([data-theme='light']) .app-tone-berry {
-    --tone-bg: #391b28;
-    --tone-fg: #f7a3c4;
-    --tone-border: #5e2c42;
-    --tone-wash: rgb(57 27 40 / 0.7);
-  }
-  :root:not([data-theme='light']) .app-tone-indigo {
-    --tone-bg: #222342;
-    --tone-fg: #adb0fb;
-    --tone-border: #393b6b;
-    --tone-wash: rgb(34 35 66 / 0.7);
-  }
+.label-leaf {
+  --label-paper: #3d7a1f;
+  --label-ink: #c4ea94;
+  --label-spot: #ffe07a;
+  --label-on: #ffffff;
 }

@@ -13,6 +13,8 @@ export interface FakeState {
   persistence: Persistence;
   /** The developer setting. On by default here, unlike the real core. */
   installAllowed: boolean;
+  /** A shelf of extra apps, to see the shell with a lot installed. */
+  many: boolean;
   /** Records in conflict and held records. */
   conflicts: boolean;
 }

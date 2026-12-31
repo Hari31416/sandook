@@ -1,4 +1,4 @@
-import type { Json, Manifest } from '@sandook/sdk';
+import type { Category, Json, Manifest } from '@sandook/sdk';
 import type { BothState } from '../merge/state.js';
 import type { AppInfo, Conflict, HeldRecord, StoredFile } from '../core.js';
 
@@ -44,6 +44,7 @@ const apps: AppInfo[] = [
     state: { status: 'ready' },
     manifest: manifest('journal', 'Journal', {
       description: 'Short written entries',
+      category: 'writing',
       entry: { ui: 'ui.js', logic: 'logic.js' },
       permissions: ['search.all'],
       collections: {
@@ -58,6 +59,8 @@ const apps: AppInfo[] = [
     source: 'internal',
     state: { status: 'ready' },
     manifest: manifest('tally', 'Tally', {
+      description: 'Count anything, one tap at a time',
+      category: 'tracking',
       entry: { ui: 'ui.js' },
       collections: { counters: titled('/counter/{id}', 'latest') },
     }),
@@ -68,6 +71,7 @@ const apps: AppInfo[] = [
     state: { status: 'ready' },
     manifest: manifest('reading-list', 'Reading list', {
       description: 'Books and articles to get to',
+      category: 'tracking',
       entry: { ui: 'ui.js' },
       permissions: ['search.all'],
       collections: { items: titled('/item/{id}', 'latest') },
@@ -125,6 +129,37 @@ const held: HeldRecord[] = [
     reason: { kind: 'clock-ahead', deviceId: 'device-4f2a', appliesAt: now + 3_600_000 },
   },
 ];
+
+const extras: [id: string, name: string, description: string, category?: Category][] = [
+  ['scan', 'Scan', 'Turn a photo or PDF into text', 'documents'],
+  ['pdf-join', 'PDF joiner', 'Merge, split and reorder pages', 'documents'],
+  ['sign', 'Sign', 'Put your signature on a document', 'documents'],
+  ['letters', 'Letters', 'Drafts for the things you keep putting off', 'writing'],
+  ['shrink', 'Shrink', 'Make images small enough to send', 'media'],
+  ['trim', 'Trim', 'Cut a clip without uploading it', 'media'],
+  ['palette', 'Palette', 'Pull colours out of a picture', 'media'],
+  ['units', 'Units', 'Length, weight, tola and bigha', 'converters'],
+  ['time-zones', 'Time zones', 'What time is it for them?', 'converters'],
+  ['json', 'JSON', 'Format, compare and query', 'developer'],
+  ['regex', 'Regex', 'Try a pattern on real text', 'developer'],
+  ['uuid', 'IDs', 'UUIDs, ULIDs and hashes', 'developer'],
+  ['budget', 'Budget', 'Where the money went this month', 'tracking'],
+  ['recipes', 'Recipes', 'What to cook with what is there'],
+];
+
+/** Enough apps to need shelves. */
+export function manyApps(): AppInfo[] {
+  return extras.map(([id, name, description, category]) => ({
+    key: id,
+    source: 'internal',
+    state: { status: 'ready' },
+    manifest: manifest(id, name, {
+      description,
+      ...(category ? { category } : {}),
+      entry: { ui: 'ui.js' },
+    }),
+  }));
+}
 
 /** A fresh copy each time, so one test cannot change another's data. */
 export function sampleData() {

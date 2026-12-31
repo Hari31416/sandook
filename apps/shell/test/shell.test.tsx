@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShellApp } from '../src/components/shell-app';
 import { formatMimeLabel, safeIconUrl } from '../src/format';
+import { createPersonalController } from '../src/personal';
 import { createBrowserRouter } from '../src/routing';
 import { createShellHooksController } from '../src/shell-hooks';
 import { createThemeController } from '../src/theme';
@@ -91,7 +92,7 @@ describe('Sandook shell', () => {
 
     await screen.findByRole('heading', { name: 'Apps' });
     const main = screen.getByRole('main');
-    await user.click(within(main).getByRole('button', { name: /Journal/i }));
+    await user.click(within(main).getByRole('button', { name: /^Journal/ }));
 
     expect(await screen.findByText('Network dropped while loading Journal.')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/app/journal/');
@@ -139,6 +140,19 @@ describe('Sandook shell', () => {
         screen.queryByText(/This browser may clear your stored data/i),
       ).not.toBeInTheDocument();
     });
+  });
+
+  it('says so when the browser refuses to keep the data, and offers a backup', async () => {
+    const user = userEvent.setup();
+    const ctx = setupShell('/', { persistence: 'not-persisted' });
+    cleanups.push(ctx.cleanupShell);
+    vi.spyOn(ctx.core.storage, 'requestPersistence').mockResolvedValue('not-persisted');
+
+    await user.click(await screen.findByRole('button', { name: 'Ask the browser to keep it' }));
+    expect(await screen.findByText(/The browser said no for now/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Make a backup' }));
+    expect(await screen.findByRole('heading', { name: 'Export backup' })).toBeInTheDocument();
+    expect(screen.queryByText(/The browser said no for now/)).not.toBeInTheDocument();
   });
 
   it('shows Needs attention only when conflicts or held records exist and keeps conflict rows clean', async () => {
@@ -634,6 +648,73 @@ describe('Sandook shell', () => {
     expect(await screen.findByText('Storage unavailable.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Apps' })).toBeInTheDocument();
+  });
+
+  it('greets by name, keeps the paint, and remembers both', async () => {
+    const user = userEvent.setup();
+    const ctx = setupShell('/settings');
+    cleanups.push(ctx.cleanupShell);
+
+    await user.type(await screen.findByLabelText('Your name'), 'Asha');
+    await user.click(screen.getByRole('radio', { name: 'Rani pink' }));
+    expect(ctx.container.querySelector('[data-paint]')).toHaveAttribute('data-paint', 'pink');
+
+    act(() => ctx.router.navigate({ view: 'launcher' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /, Asha$/ })).toBeInTheDocument();
+    expect(createPersonalController().get()).toMatchObject({ name: 'Asha', paint: 'pink' });
+  });
+
+  it('pins an app to the front of the home screen and the sidebar', async () => {
+    const user = userEvent.setup();
+    const ctx = setupShell('/');
+    cleanups.push(ctx.cleanupShell);
+
+    await user.click(await screen.findByRole('button', { name: 'Pin Tally' }));
+    const main = screen.getByRole('main');
+    expect(within(main).getByRole('heading', { name: 'Pinned' })).toBeInTheDocument();
+    expect(within(main).getAllByRole('listitem')[0]).toHaveTextContent('Tally');
+    const nav = screen.getByRole('navigation', { name: 'Primary' });
+    expect(within(nav).getAllByRole('button')[0]).toHaveTextContent('Tally');
+
+    await user.click(screen.getByRole('button', { name: 'Unpin Tally' }));
+    expect(within(main).queryByRole('heading', { name: 'Pinned' })).not.toBeInTheDocument();
+  });
+
+  it('puts apps on shelves by category once there are many', async () => {
+    const ctx = setupShell('/', { many: true });
+    cleanups.push(ctx.cleanupShell);
+
+    await screen.findByRole('heading', { name: 'Apps' });
+    const shelves = within(screen.getByRole('main')).getAllByRole('heading', { level: 3 });
+    expect(shelves.map((shelf) => shelf.textContent)).toEqual([
+      'Writing',
+      'Tracking',
+      'Documents',
+      'Pictures and sound',
+      'Converters',
+      'Developer',
+      'Other',
+    ]);
+  });
+
+  it('offers actions for a file opened from the home screen', async () => {
+    const user = userEvent.setup();
+    const ctx = setupShell('/');
+    cleanups.push(ctx.cleanupShell);
+
+    const file = new File(['hello'], 'hello.txt', { type: 'text/plain' });
+    await user.upload(await screen.findByLabelText('Open files'), file);
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByRole('button', { name: /New entry from text/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('starts from the defaults when the stored preferences are damaged', () => {
+    window.localStorage.setItem('sandook.personal', '{"name":3,"paint":"beige","pinned":[1,"a"]}');
+    expect(createPersonalController().get()).toEqual({ name: '', paint: 'green', pinned: ['a'] });
+    window.localStorage.setItem('sandook.personal', 'not json');
+    expect(createPersonalController().get()).toEqual({ name: '', paint: 'green', pinned: [] });
   });
 
   it('supports switching theme in appearance settings', async () => {

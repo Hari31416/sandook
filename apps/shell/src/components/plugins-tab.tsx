@@ -224,9 +224,9 @@ export function PluginsTab({
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6">
+        <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-card p-5 sm:p-6">
           <div className="flex flex-col gap-1">
-            <Label htmlFor={switchId} className="text-base font-bold leading-snug">
+            <Label htmlFor={switchId} className="text-lg font-semibold leading-snug">
               Allow installing plugins
             </Label>
             <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
@@ -252,10 +252,10 @@ export function PluginsTab({
 
       {installAllowed ? (
         <section
-          className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
+          className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 sm:p-6"
           aria-labelledby="install-plugin-heading"
         >
-          <h2 id="install-plugin-heading" className="text-base font-bold text-foreground">
+          <h2 id="install-plugin-heading" className="text-lg font-semibold text-foreground">
             Install from URL
           </h2>
 
@@ -294,30 +294,27 @@ export function PluginsTab({
       ) : null}
 
       <section
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 sm:p-6"
         aria-labelledby="installed-plugins-heading"
       >
-        <h2 id="installed-plugins-heading" className="text-base font-bold text-foreground">
+        <h2 id="installed-plugins-heading" className="text-lg font-semibold text-foreground">
           Installed plugins
         </h2>
 
         {plugins.length === 0 ? (
           <p className="py-2 text-sm text-muted-foreground">No external plugins installed.</p>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col">
             {plugins.map((plugin) => {
               const permissions = plugin.manifest.permissions ?? [];
               const busy = actionBusyKey === plugin.key;
               return (
-                <li
-                  key={plugin.key}
-                  className="flex flex-col gap-3 rounded-md border border-border bg-background/65 p-4"
-                >
+                <li key={plugin.key} className="flex flex-col gap-3 border-t border-border py-3">
                   <div className="flex min-w-0 items-start gap-3">
                     <AppIcon app={plugin} size="md" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground">
+                        <span className="font-semibold text-foreground">
                           {plugin.manifest.name}
                         </span>
                         <span className="text-xs text-muted-foreground tabular-nums">

@@ -8,8 +8,9 @@ import type {
   Persistence,
 } from '@sandook/core';
 import { SdkError } from '@sandook/sdk';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { errorMessage } from '../format';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { errorMessage, isApplePlatform } from '../format';
+import { createPersonalController } from '../personal';
 import type { Router } from '../routing';
 import type { ShellHooksController } from '../shell-hooks';
 import type { SidebarController } from '../sidebar';
@@ -61,6 +62,10 @@ export function ShellApp({
   const [route, setRoute] = useState<ShellRoute>(() => router.current());
   const [themePref, setThemePref] = useState<ThemePreference>(() => theme.getPreference());
 
+  const [personalController] = useState(createPersonalController);
+  const personal = useSyncExternalStore(personalController.subscribe, personalController.get);
+  const shortcutLabel = isApplePlatform() ? '⌘K' : 'Ctrl K';
+
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [appsLoading, setAppsLoading] = useState(true);
   const [appsError, setAppsError] = useState<string | undefined>(undefined);
@@ -72,6 +77,7 @@ export function ShellApp({
   const [initialLoaded, setInitialLoaded] = useState(false);
 
   const [persistBusy, setPersistBusy] = useState(false);
+  const [persistRefused, setPersistRefused] = useState(false);
   const [persistError, setPersistError] = useState<string | undefined>(undefined);
   const [persistDismissed, setPersistDismissed] = useState(false);
 
@@ -439,6 +445,7 @@ export function ShellApp({
     try {
       const next = await core.storage.requestPersistence();
       setPersistence(next);
+      setPersistRefused(next === 'not-persisted');
       persistenceRef.current = next;
     } catch (err) {
       setPersistError(errorMessage(err, 'Could not request persistent storage.'));
@@ -459,6 +466,9 @@ export function ShellApp({
     <>
       <ShellLayout
         apps={apps}
+        pinned={personal.pinned}
+        paint={personal.paint}
+        shortcutLabel={shortcutLabel}
         route={route}
         attentionCount={attentionCount}
         sidebar={sidebar}
@@ -468,6 +478,11 @@ export function ShellApp({
           showPersistenceBanner ? (
             <PersistenceBanner
               busy={persistBusy}
+              refused={persistRefused}
+              onBackup={() => {
+                setPersistDismissed(true);
+                navigate({ view: 'settings', tab: 'backup' });
+              }}
               error={persistError}
               onRequest={() => void handleRequestPersistence()}
               onDismiss={() => setPersistDismissed(true)}
@@ -481,8 +496,14 @@ export function ShellApp({
             loading={appsLoading}
             error={appsError}
             hasData={hasData}
+            name={personal.name}
+            pinned={personal.pinned}
+            shortcutLabel={shortcutLabel}
             onRetry={() => void loadInitial()}
             onNavigate={navigate}
+            onOpenPalette={openPalette}
+            onOpenFiles={(files) => void inspectDroppedFiles(files)}
+            onTogglePin={personalController.togglePin}
           />
         ) : route.view === 'settings' ? (
           <LazySlot
@@ -501,6 +522,8 @@ export function ShellApp({
               apps={apps}
               tab={route.tab}
               themePreference={themePref}
+              personal={personal}
+              onChangePersonal={personalController.update}
               onChangeTab={(tab) => navigate({ view: 'settings', tab })}
               onChangeTheme={(pref) => theme.setPreference(pref)}
               onDataChanged={handleDataChanged}

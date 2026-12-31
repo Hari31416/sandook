@@ -144,7 +144,7 @@ export function CommandPaletteBody({
         id: `app:${app.key}`,
         group: 'Apps',
         label: app.manifest.name,
-        meta: app.source === 'plugin' ? 'Plugin' : 'App',
+        meta: app.manifest.description ?? '',
         app,
         run: () => {
           onClose();
@@ -247,11 +247,9 @@ export function CommandPaletteBody({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search apps and records..."
-          className="w-full bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground/80 focus:outline-none"
+          className="w-full bg-transparent text-lg text-foreground placeholder:text-muted-foreground/80 focus:outline-none"
         />
-        <kbd className="rounded-[6px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
-          Esc
-        </kbd>
+        <kbd className="font-sans text-sm text-muted-foreground">Esc</kbd>
       </div>
 
       <div
@@ -279,9 +277,7 @@ export function CommandPaletteBody({
 
           return (
             <div key={group} className="pb-2 last:pb-0">
-              <div className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                {group}
-              </div>
+              <div className="px-3 pb-1 pt-2 text-sm text-muted-foreground">{group}</div>
               {entries.map(({ item, index }) => {
                 const active = index === activeIndex;
                 return (
@@ -293,7 +289,7 @@ export function CommandPaletteBody({
                     aria-selected={active}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={item.run}
-                    className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11 ${
+                    className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-base transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11 ${
                       active ? 'bg-primary-soft text-foreground' : 'text-foreground hover:bg-muted'
                     }`}
                   >
@@ -318,7 +314,9 @@ export function CommandPaletteBody({
                         <div className="truncate text-xs text-muted-foreground">{item.snippet}</div>
                       ) : null}
                     </div>
-                    <span className="shrink-0 text-xs text-muted-foreground">{item.meta}</span>
+                    <span className="max-w-1/2 shrink-0 truncate text-sm text-muted-foreground">
+                      {item.meta}
+                    </span>
                     {active ? (
                       <CornerDownLeft
                         className="h-3.5 w-3.5 shrink-0 text-primary"

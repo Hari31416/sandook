@@ -90,15 +90,18 @@ importers:
 
   apps/shell:
     dependencies:
-      '@fontsource/barlow-condensed':
-        specifier: 5.3.1
-        version: 5.3.1
+      '@fontsource-variable/anek-devanagari':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource-variable/anek-latin':
+        specifier: 6.0.0
+        version: 6.0.0
       '@fontsource/ibm-plex-mono':
         specifier: 5.3.2
         version: 5.3.2
-      '@fontsource/mukta':
-        specifier: 5.3.1
-        version: 5.3.1
+      '@fontsource/yatra-one':
+        specifier: 6.0.0
+        version: 6.0.0
       '@sandook/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -316,14 +319,17 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource/barlow-condensed@5.3.1':
-    resolution: {integrity: sha512-SEowCWoitdlMlYn4zSME7DcmpLwU5KFOnoyetqwJ7FowreqvUlBVIF1vD4csKU8zEcRMOlcE8yBmf0nuJKXBrg==}
+  '@fontsource-variable/anek-devanagari@6.0.0':
+    resolution: {integrity: sha512-5TccSE0wgCP3ofLrmWWUuOVYN+hqptjGomHjXZ81StTm1Na4lw7K56E/B8S2cGVYdY81LBj+3yEc3gxiM5tfXQ==}
+
+  '@fontsource-variable/anek-latin@6.0.0':
+    resolution: {integrity: sha512-3D3mdEjRdN94mvogAbMmLf6t1PeP9OIAeymZZwbq9LcvTZ/O9t90Pub7sTUZtzt4IdCg+lyHZSrvBFdV9PRQXA==}
 
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
 
-  '@fontsource/mukta@5.3.1':
-    resolution: {integrity: sha512-sBs+y62PNRLg0fZ0EhwN+nWf4y1RBZae/yCRcfkDPH9j/uOFGzwW96Co8NMuy6ySn6s+9fWjTlCkg0o5ouMyNw==}
+  '@fontsource/yatra-one@6.0.0':
+    resolution: {integrity: sha512-Hd6U7kTZN+lKdnSLdT3WdfNDggbXlFlx62owbXoN/SBxsOrooOjLc1BzGD3OkbxxcdDrdf9HPIc18vHd2Kh1vw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1900,11 +1906,13 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.5.1
 
-  '@fontsource/barlow-condensed@5.3.1': {}
+  '@fontsource-variable/anek-devanagari@6.0.0': {}
+
+  '@fontsource-variable/anek-latin@6.0.0': {}
 
   '@fontsource/ibm-plex-mono@5.3.2': {}
 
-  '@fontsource/mukta@5.3.1': {}
+  '@fontsource/yatra-one@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

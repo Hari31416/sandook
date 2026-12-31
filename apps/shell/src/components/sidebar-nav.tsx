@@ -1,4 +1,4 @@
-import type { AppInfo } from '@sandook/core';
+import type { AppInfo, AppKey } from '@sandook/core';
 import { Button, cn, Tooltip } from '@sandook/ui';
 import {
   AlertCircle,
@@ -11,35 +11,31 @@ import {
   Settings,
   X,
 } from 'lucide-react';
+import { shelve } from '../shelves';
 import type { ShellRoute } from '../types';
 import { AppIcon, SandookMark } from './brand-mark';
 
+const ITEM =
+  'group relative flex shrink-0 cursor-pointer items-center rounded-md text-left transition-colors focus-visible:outline-primary-warm [@media(pointer:coarse)]:min-h-11';
+const itemState = (active: boolean) =>
+  active
+    ? 'bg-background font-semibold text-foreground'
+    : 'text-enamel-foreground hover:bg-enamel-hover';
+const itemShape = (collapsed: boolean) =>
+  collapsed ? 'h-10 w-10 justify-center' : 'w-full gap-3 px-2.5 py-1.5';
+
 const APP_STATUS: Record<
   Exclude<AppInfo['state']['status'], 'ready'>,
-  { label: string; Icon: typeof RefreshCw; iconClass: string; pillClass: string }
+  { label: string; Icon: typeof RefreshCw }
 > = {
-  migrating: {
-    label: 'Updating',
-    Icon: RefreshCw,
-    iconClass: 'text-primary',
-    pillClass: 'bg-primary-soft text-primary',
-  },
-  failed: {
-    label: 'Error',
-    Icon: AlertTriangle,
-    iconClass: 'text-destructive',
-    pillClass: 'bg-destructive-soft text-destructive',
-  },
-  unsupported: {
-    label: 'Blocked',
-    Icon: Ban,
-    iconClass: 'text-warning',
-    pillClass: 'bg-warning-soft text-warning',
-  },
+  migrating: { label: 'Updating', Icon: RefreshCw },
+  failed: { label: 'Error', Icon: AlertTriangle },
+  unsupported: { label: 'Blocked', Icon: Ban },
 };
 
 export function SidebarNav({
   apps,
+  pinned,
   route,
   attentionCount,
   collapsed,
@@ -52,6 +48,7 @@ export function SidebarNav({
   onCloseDrawer,
 }: {
   apps: AppInfo[];
+  pinned: readonly AppKey[];
   route: ShellRoute;
   attentionCount: number;
   collapsed: boolean;
@@ -68,36 +65,32 @@ export function SidebarNav({
   const attentionAriaLabel =
     attentionCount > 0 ? `Needs attention, ${attentionCount}` : 'Needs attention';
 
+  const shelves = shelve(apps, pinned);
+
   return (
-    <div className="flex h-full flex-col bg-enamel text-enamel-foreground">
+    <div className="flex h-full flex-col text-enamel-foreground">
       <div
         className={cn(
           'flex shrink-0',
           collapsed
-            ? 'flex-col items-center gap-2 px-2 py-3'
-            : 'h-16 items-center justify-between gap-2 px-3.5',
+            ? 'flex-col items-center gap-2 px-2 pb-3 pt-4'
+            : 'items-center justify-between gap-2 px-3 pb-3 pt-4',
         )}
       >
         <Tooltip content="Sandook" enabled={collapsed}>
           <button
             type="button"
             aria-label={collapsed ? 'Sandook' : undefined}
+            aria-current={route.view === 'launcher' ? 'page' : undefined}
             onClick={() => onNavigate({ view: 'launcher' })}
             className={cn(
-              'group inline-flex shrink-0 items-center rounded-md text-left text-enamel-foreground transition-colors hover:bg-enamel-hover cursor-pointer focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11',
-              collapsed ? 'h-10 w-10 justify-center' : 'gap-2.5 py-1.5 pl-1.5 pr-2.5',
+              'inline-flex shrink-0 cursor-pointer items-center rounded-md text-left transition-colors hover:bg-enamel-hover focus-visible:outline-primary-warm [@media(pointer:coarse)]:min-h-11',
+              collapsed ? 'h-10 w-10 justify-center' : 'gap-2.5 px-2 py-1',
             )}
           >
-            <SandookMark className="h-7 w-7 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105" />
+            <SandookMark className="h-8 w-8" />
             {collapsed ? null : (
-              <span className="flex flex-col leading-none">
-                <span className="wordmark text-[20px] font-extrabold leading-none text-enamel-foreground">
-                  Sandook
-                </span>
-                <span className="mt-0.5 text-[11px] font-semibold leading-none text-primary">
-                  संदूक
-                </span>
-              </span>
+              <span className="font-display text-[26px] leading-none">Sandook</span>
             )}
           </button>
         </Tooltip>
@@ -111,13 +104,13 @@ export function SidebarNav({
               aria-expanded={!collapsed}
               aria-controls={sidebarId}
               title={!collapsed ? `${toggleLabel} (${toggleShortcutLabel})` : undefined}
-              className="h-9 w-9 shrink-0 rounded-sm text-enamel-muted hover:bg-enamel-hover hover:text-enamel-foreground"
+              className="shrink-0 text-enamel-muted hover:bg-enamel-hover hover:text-enamel-foreground focus-visible:outline-primary-warm"
               onClick={onToggleCollapse}
             >
               {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+                <PanelLeftOpen aria-hidden="true" />
               ) : (
-                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                <PanelLeftClose aria-hidden="true" />
               )}
             </Button>
           </Tooltip>
@@ -128,15 +121,17 @@ export function SidebarNav({
             variant="ghost"
             size="icon"
             aria-label="Close navigation"
-            className="rounded-sm text-enamel-foreground hover:bg-enamel-hover lg:hidden"
+            className="text-enamel-foreground hover:bg-enamel-hover focus-visible:outline-primary-warm lg:hidden"
             onClick={onCloseDrawer}
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" />
           </Button>
         ) : null}
       </div>
 
-      <div className={cn('shrink-0', collapsed ? 'px-2 pb-2.5' : 'px-3.5 pb-3')}>
+      <div aria-hidden="true" className="trunk-border shrink-0" />
+
+      <div className={cn('shrink-0 pb-3 pt-3', collapsed ? 'px-2' : 'px-3')}>
         <Tooltip content={`Search (${shortcutLabel})`} enabled={collapsed}>
           <button
             type="button"
@@ -146,21 +141,20 @@ export function SidebarNav({
               onOpenPalette();
             }}
             className={cn(
-              'flex h-10 items-center rounded-md border border-border bg-card text-sm text-enamel-muted shadow-[var(--sandook-shadow-xs)] transition-[border-color,color,box-shadow] hover:border-border-strong hover:text-enamel-foreground hover:shadow-[var(--sandook-shadow-sm)] cursor-pointer focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11',
-              collapsed ? 'mx-auto w-10 justify-center' : 'w-full justify-between gap-2 px-3',
+              ITEM,
+              itemShape(collapsed),
+              itemState(false),
+              'border border-enamel-muted/60 hover:border-enamel-muted',
+              collapsed && 'mx-auto',
             )}
           >
-            {collapsed ? (
-              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+              <Search className="h-4.5 w-4.5" aria-hidden="true" />
+            </span>
+            {collapsed ? null : (
               <>
-                <span className="inline-flex items-center gap-2 truncate font-medium">
-                  <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Search</span>
-                </span>
-                <kbd className="hidden rounded-[6px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-enamel-muted sm:inline">
-                  {shortcutLabel}
-                </kbd>
+                <span className="flex-1">Search</span>
+                <kbd className="font-sans text-sm text-enamel-muted">{shortcutLabel}</kbd>
               </>
             )}
           </button>
@@ -170,96 +164,80 @@ export function SidebarNav({
       <nav
         aria-label="Primary"
         className={cn(
-          'flex min-h-0 flex-1 flex-col overflow-y-auto py-1',
+          'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-3 [scrollbar-color:var(--sandook-enamel-seam)_transparent] [scrollbar-width:thin]',
           collapsed ? 'items-center px-2' : 'px-3',
         )}
       >
-        {!collapsed && apps.length > 0 ? (
-          <div className="px-2 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-enamel-muted/80">
-            Apps
-          </div>
-        ) : null}
+        {shelves.map((shelf) => (
+          <div key={shelf.id} className={collapsed ? undefined : 'w-full'}>
+            {shelf.label && !collapsed ? (
+              <p className="px-2.5 pb-1 text-sm text-enamel-muted">{shelf.label}</p>
+            ) : null}
+            <ul
+              aria-label={shelf.label ?? 'Apps'}
+              className={cn('flex flex-col gap-0.5', collapsed && 'items-center gap-1')}
+            >
+              {shelf.apps.map((app) => {
+                const { name } = app.manifest;
+                const isActive = route.view === 'app' && route.appKey === app.key;
+                const status =
+                  app.state.status === 'ready' ? undefined : APP_STATUS[app.state.status];
 
-        {apps.length > 0 ? (
-          <ul className={cn('flex flex-col gap-1', collapsed ? 'items-center' : 'w-full')}>
-            {apps.map((app) => {
-              const isActive = route.view === 'app' && route.appKey === app.key;
-              const status =
-                app.state.status === 'ready' ? undefined : APP_STATUS[app.state.status];
-              const tooltipText = status
-                ? `${app.manifest.name}: ${status.label}`
-                : app.manifest.name;
-              const ariaLabel = collapsed
-                ? status
-                  ? `${app.manifest.name}, ${status.label}`
-                  : app.manifest.name
-                : undefined;
-
-              return (
-                <li key={app.key} className={collapsed ? undefined : 'w-full'}>
-                  <Tooltip content={tooltipText} enabled={collapsed}>
-                    <button
-                      type="button"
-                      aria-label={ariaLabel}
-                      aria-current={isActive ? 'page' : undefined}
-                      onClick={() => onNavigate({ view: 'app', appKey: app.key, path: '/' })}
-                      className={cn(
-                        'group relative flex items-center rounded-md text-left text-sm transition-[background-color,color,box-shadow] cursor-pointer focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11',
-                        collapsed ? 'h-10 w-10 justify-center' : 'w-full gap-2.5 px-2.5 py-2',
-                        isActive
-                          ? 'bg-enamel-active font-bold text-enamel-foreground shadow-[var(--sandook-shadow-sm)] ring-1 ring-border/70'
-                          : 'font-medium text-enamel-foreground/85 hover:bg-enamel-hover hover:text-enamel-foreground',
-                      )}
+                return (
+                  <li key={app.key} className={collapsed ? undefined : 'w-full'}>
+                    <Tooltip
+                      content={status ? `${name}: ${status.label}` : name}
+                      enabled={collapsed}
                     >
-                      <AppIcon
-                        app={app}
-                        size="sm"
-                        className="transition-transform duration-150 group-hover:scale-105"
-                      />
-                      {collapsed ? (
-                        status ? (
+                      <button
+                        type="button"
+                        aria-label={
+                          collapsed ? (status ? `${name}, ${status.label}` : name) : undefined
+                        }
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => onNavigate({ view: 'app', appKey: app.key, path: '/' })}
+                        className={cn(ITEM, itemShape(collapsed), itemState(isActive))}
+                      >
+                        <AppIcon app={app} size="sm" />
+                        {collapsed ? null : <span className="min-w-0 flex-1 truncate">{name}</span>}
+                        {status && collapsed ? (
                           <span
                             aria-hidden="true"
-                            className={cn(
-                              'absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-card shadow-xs ring-1 ring-border',
-                              status.iconClass,
-                            )}
+                            className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-warm text-[#3a1030]"
                           >
                             <status.Icon className="h-2.5 w-2.5" />
                           </span>
-                        ) : null
-                      ) : (
-                        <>
-                          <span className="min-w-0 flex-1 truncate">{app.manifest.name}</span>
-                          {status ? (
-                            <span
-                              className={cn(
-                                'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none',
-                                status.pillClass,
-                              )}
-                            >
-                              {status.label}
-                            </span>
-                          ) : null}
-                        </>
-                      )}
-                    </button>
-                  </Tooltip>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className={cn('px-2.5 py-2 text-sm text-enamel-muted', collapsed && 'sr-only')}>
+                        ) : null}
+                        {status && !collapsed ? (
+                          <span
+                            className={cn(
+                              'inline-flex shrink-0 items-center gap-1 text-sm font-normal',
+                              !isActive && 'text-primary-warm',
+                            )}
+                          >
+                            <status.Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                            {status.label}
+                          </span>
+                        ) : null}
+                      </button>
+                    </Tooltip>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        {apps.length === 0 ? (
+          <p className={cn('px-2.5 text-enamel-muted', collapsed && 'sr-only')}>
             No apps installed yet.
           </p>
-        )}
+        ) : null}
       </nav>
 
       <div
         className={cn(
-          'flex shrink-0 flex-col gap-1 border-t border-enamel-seam p-2.5',
-          collapsed && 'items-center px-2',
+          'flex shrink-0 flex-col gap-0.5 border-t border-enamel-seam py-3',
+          collapsed ? 'items-center px-2' : 'px-3',
         )}
       >
         {attentionCount > 0 ? (
@@ -269,35 +247,21 @@ export function SidebarNav({
               aria-label={collapsed ? attentionAriaLabel : undefined}
               aria-current={route.view === 'attention' ? 'page' : undefined}
               onClick={() => onNavigate({ view: 'attention' })}
-              className={cn(
-                'relative flex items-center rounded-md text-left text-sm transition-[background-color,color,box-shadow] cursor-pointer focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11',
-                collapsed ? 'h-10 w-10 justify-center' : 'w-full justify-between gap-2 px-2.5 py-2',
-                route.view === 'attention'
-                  ? 'bg-enamel-active font-bold text-enamel-foreground shadow-[var(--sandook-shadow-sm)] ring-1 ring-border/70'
-                  : 'font-medium text-enamel-foreground hover:bg-enamel-hover',
-              )}
+              className={cn(ITEM, itemShape(collapsed), itemState(route.view === 'attention'))}
             >
-              {collapsed ? (
-                <>
-                  <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-center font-mono text-[10px] font-bold leading-4 text-primary-foreground tabular-nums"
-                  >
-                    {attentionBadge}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="inline-flex items-center gap-2.5 truncate">
-                    <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-                    <span className="truncate">Needs attention</span>
-                  </span>
-                  <span className="rounded-full bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-bold text-warning tabular-nums">
-                    {attentionCount}
-                  </span>
-                </>
-              )}
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+                <AlertCircle className="h-4.5 w-4.5" aria-hidden="true" />
+              </span>
+              {collapsed ? null : <span className="flex-1 truncate">Needs attention</span>}
+              <span
+                aria-hidden={collapsed || undefined}
+                className={cn(
+                  'min-w-5 rounded-full bg-primary-warm px-1.5 text-center text-xs font-bold leading-5 text-[#3a1030] tabular-nums',
+                  collapsed && 'absolute -right-1 -top-1 min-w-4 px-1 text-[10px] leading-4',
+                )}
+              >
+                {attentionBadge}
+              </span>
             </button>
           </Tooltip>
         ) : null}
@@ -308,15 +272,11 @@ export function SidebarNav({
             aria-label={collapsed ? 'Settings' : undefined}
             aria-current={route.view === 'settings' ? 'page' : undefined}
             onClick={() => onNavigate({ view: 'settings', tab: 'appearance' })}
-            className={cn(
-              'flex items-center rounded-md text-left text-sm transition-[background-color,color,box-shadow] cursor-pointer focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11',
-              collapsed ? 'h-10 w-10 justify-center' : 'w-full gap-2.5 px-2.5 py-2',
-              route.view === 'settings'
-                ? 'bg-enamel-active font-bold text-enamel-foreground shadow-[var(--sandook-shadow-sm)] ring-1 ring-border/70'
-                : 'font-medium text-enamel-foreground/85 hover:bg-enamel-hover hover:text-enamel-foreground',
-            )}
+            className={cn(ITEM, itemShape(collapsed), itemState(route.view === 'settings'))}
           >
-            <Settings className="h-4 w-4 shrink-0 text-enamel-muted" aria-hidden="true" />
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+              <Settings className="h-4.5 w-4.5" aria-hidden="true" />
+            </span>
             {collapsed ? null : <span>Settings</span>}
           </button>
         </Tooltip>

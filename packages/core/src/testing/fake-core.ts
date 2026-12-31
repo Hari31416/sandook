@@ -7,7 +7,7 @@ import { fakeShellHooks } from './fake-hooks.js';
 import { fakePlugins } from './fake-plugins.js';
 import { fakeSdk, type FakeStore } from './fake-sdk.js';
 import { fakeStorage } from './fake-storage.js';
-import { sampleData } from './samples.js';
+import { manyApps, sampleData } from './samples.js';
 
 export interface FakeCore extends Core {
   /** Changes the state and tells watchers to reload. */
@@ -25,6 +25,7 @@ export function createFakeCore(
     persistence: 'persisted',
     installAllowed: true,
     conflicts: false,
+    many: false,
     ...initial,
   };
   const sample = sampleData();
@@ -48,6 +49,7 @@ export function createFakeCore(
     store.files.length = 0;
   }
   if (state.empty) empty();
+  if (state.many) apps.push(...manyApps());
 
   async function gate(): Promise<void> {
     while (state.loading) await new Promise<void>((resolve) => waiting.push(resolve));
@@ -89,6 +91,11 @@ export function createFakeCore(
         apps.push(...fresh.apps);
         store.records.push(...fresh.records);
         store.files.push(...fresh.files);
+      }
+      if (next.many !== undefined) {
+        const extra = manyApps();
+        const rest = apps.filter((a) => !extra.some((e) => e.key === a.key));
+        apps.splice(0, Infinity, ...rest, ...(next.many ? extra : []));
       }
       if (!state.loading) {
         waiting.forEach((resolve) => resolve());

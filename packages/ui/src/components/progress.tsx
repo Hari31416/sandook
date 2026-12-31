@@ -16,14 +16,11 @@ export function Progress({
     <ProgressPrimitive.Root
       max={safeMax}
       value={value ?? null}
-      className={cn(
-        'relative h-2.5 w-full overflow-hidden rounded-full border border-border bg-muted',
-        className,
-      )}
+      className={cn('relative h-2.5 w-full overflow-hidden rounded-full bg-muted', className)}
       {...props}
     >
       <ProgressPrimitive.Indicator
-        className="h-full rounded-full bg-[linear-gradient(90deg,var(--sandook-accent),var(--sandook-accent-warm))] transition-[width] duration-200"
+        className="h-full rounded-full bg-primary transition-[width] duration-200"
         style={{ width: `${percent}%` }}
       />
     </ProgressPrimitive.Root>

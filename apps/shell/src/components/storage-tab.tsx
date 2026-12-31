@@ -2,7 +2,7 @@ import type { Core, Persistence, StorageUsage, StoredFile } from '@sandook/core'
 import { Badge, Button, Progress } from '@sandook/ui';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { errorMessage, formatBytes, formatMimeLabel, plural } from '../format';
+import { errorMessage, formatBytes, formatMimeLabel, plural, PERSISTENCE_REFUSED } from '../format';
 import { ConfirmDialog } from './confirm-dialog';
 
 type PendingConfirm =
@@ -83,12 +83,14 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
   const fileCountForApp = (appKey: string) =>
     files.filter((file) => file.apps.includes(appKey)).length;
 
+  const [persistRefused, setPersistRefused] = useState(false);
   const requestPersist = async () => {
     setPersistBusy(true);
     setPersistError(undefined);
     try {
       const next = await core.storage.requestPersistence();
       setPersistence(next);
+      setPersistRefused(next === 'not-persisted');
       onDataChanged();
     } catch (err) {
       setPersistError(errorMessage(err, 'Could not request persistent storage.'));
@@ -146,11 +148,11 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
   return (
     <div className="flex flex-col gap-5">
       <section
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 sm:p-6"
         aria-labelledby="storage-overview-heading"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="storage-overview-heading" className="text-base font-bold text-foreground">
+          <h2 id="storage-overview-heading" className="text-lg font-semibold text-foreground">
             Space used
           </h2>
           <p className="text-sm font-medium text-muted-foreground tabular-nums">
@@ -165,12 +167,12 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
       </section>
 
       <section
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 sm:p-6"
         aria-labelledby="persistence-heading"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <h2 id="persistence-heading" className="text-base font-bold text-foreground">
+            <h2 id="persistence-heading" className="text-lg font-semibold text-foreground">
               Browser persistence
             </h2>
             <p className="max-w-xl text-sm text-muted-foreground">
@@ -187,6 +189,11 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
             </Button>
           ) : null}
         </div>
+        {persistRefused && persistence === 'not-persisted' ? (
+          <p role="status" className="text-sm text-warning">
+            {PERSISTENCE_REFUSED}
+          </p>
+        ) : null}
         {persistError ? (
           <p role="alert" className="text-sm text-destructive">
             {persistError}
@@ -195,11 +202,11 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
       </section>
 
       <section
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 sm:p-6"
         aria-labelledby="per-app-storage-heading"
       >
         <div>
-          <h2 id="per-app-storage-heading" className="text-base font-bold text-foreground">
+          <h2 id="per-app-storage-heading" className="text-lg font-semibold text-foreground">
             Data by app
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -211,7 +218,7 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
         {!usage || usage.apps.length === 0 ? (
           <p className="py-2 text-sm text-muted-foreground">No app data stored yet.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col">
             {usage.apps.map((entry) => {
               const fileCount = fileCountForApp(entry.app);
               const parts: string[] = [];
@@ -228,13 +235,11 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
               return (
                 <li
                   key={entry.app}
-                  className="flex flex-col gap-2 rounded-md border border-border bg-background/65 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 border-t border-border py-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-bold text-foreground">
-                        {entry.name}
-                      </span>
+                      <span className="truncate font-semibold text-foreground">{entry.name}</span>
                       {!entry.installed ? <Badge variant="neutral">Not installed</Badge> : null}
                     </div>
                     <p className="text-xs text-muted-foreground tabular-nums">
@@ -243,7 +248,7 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
                   </div>
                   <Button
                     variant="quiet-destructive"
-                    className="self-start sm:self-auto -ml-3 sm:ml-0"
+                    className="self-start sm:self-auto"
                     disabled={entry.records === 0 && fileCount === 0}
                     onClick={() => {
                       setConfirmError(undefined);
@@ -267,12 +272,12 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
       </section>
 
       <section
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)] sm:p-6"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 sm:p-6"
         aria-labelledby="unused-files-heading"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="unused-files-heading" className="text-base font-bold text-foreground">
+            <h2 id="unused-files-heading" className="text-lg font-semibold text-foreground">
               Unused files
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -300,15 +305,15 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
         {unused.length === 0 ? (
           <p className="py-2 text-sm text-muted-foreground">No unused files.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col">
             {unused.map((file) => (
               <li
                 key={file.id}
-                className="flex flex-col gap-2 rounded-md border border-border bg-background/65 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 border-t border-border py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-bold text-foreground">{file.name}</span>
+                    <span className="truncate font-semibold text-foreground">{file.name}</span>
                     {!file.here ? <Badge variant="warning">Not on this device</Badge> : null}
                   </div>
                   <p className="text-xs text-muted-foreground tabular-nums">
@@ -317,7 +322,7 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
                 </div>
                 <Button
                   variant="quiet-destructive"
-                  className="self-start sm:self-auto -ml-3 sm:ml-0"
+                  className="self-start sm:self-auto"
                   onClick={() => {
                     setConfirmError(undefined);
                     setConfirm({

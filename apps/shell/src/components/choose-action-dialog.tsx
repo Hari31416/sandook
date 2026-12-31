@@ -93,7 +93,7 @@ export function ChooseActionDialog({
                   className="flex w-full items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-3 text-left transition-[border-color,background-color,box-shadow] hover:border-primary/40 hover:bg-primary-soft/65 cursor-pointer [@media(pointer:coarse)]:min-h-11"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-bold text-foreground">
+                    <div className="truncate font-semibold text-foreground">
                       {choice.action.title}
                     </div>
                     <div className="truncate text-xs text-muted-foreground">{choice.appName}</div>
