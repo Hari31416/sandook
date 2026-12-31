@@ -1,0 +1,179 @@
+# Sandook: plan
+
+Status: agreed, 2026-12-31. Next: milestones 0a and 0b.
+
+Sandook (संदूक) is a trunk where a household keeps its things.
+
+## What it is
+
+A browser platform for small apps that share files, models and search. Everything runs on the device. Other people can add their own apps to it, or fork it.
+
+It is a public portfolio project, and it is built for others to use and extend.
+
+## Decided
+
+| Topic | Decision |
+|---|---|
+| Audience | Public, usable and extendable by others |
+| Browsers | Chrome and Edge first |
+| AI | Local models by default. The user's own API key is opt-in and marked as sending data out |
+| Sync | Yes: file, WebRTC, QR and an optional relay |
+| First flow | Scan a PDF, save it as a note, ask questions about it |
+| Name and licence | Sandook, MIT |
+| Relay | Self-hosted only at first. A hosted one may come later |
+| Approach | Generic platform first. No shortcuts for the first flow |
+
+## Rules
+
+1. The core works with static hosting only. Any server, such as a sync relay, is optional and self-hostable.
+2. The shell works offline after the first load. An app works offline once it and its models are downloaded.
+3. Nothing leaves the device unless the user turns on a feature that says so.
+4. An app costs nothing until it is opened.
+5. The user can export everything and delete any app's data or models.
+6. New codebase. Copying a piece from an older repo is decided case by case.
+
+## Keeping it generic
+
+- **No app names in core.** `packages/core` never mentions OCR, notes or chat. A lint rule blocks imports from `apps/` into `packages/`.
+- **No private doors.** Our own apps use the same SDK as outside ones. If an app needs something missing, it goes in the SDK or the app does without.
+- **Three different apps per contract.** Before an SDK part is fixed, write on paper how Notes (small text records), Scan (large files, workers, models) and a habit tracker (many small records, no AI) would use it.
+- **An outside plugin early.** One sandboxed plugin runs in milestone 1. It shows whether the SDK really works across the sandbox.
+- **Nothing speculative.** A feature enters the SDK when one of those apps needs it. Generic does not mean covering every case we can imagine.
+
+## Parts
+
+| Part | Job |
+|---|---|
+| Shell | Navigation, launcher, command palette, settings, theme |
+| Registry | Reads manifests, loads apps, routes to them, installs and removes plugins |
+| Records | Stores the collections each app declares. Apps never open IndexedDB themselves |
+| Files | One store in OPFS, addressed by SHA-256, with metadata in records |
+| Search | One index that apps publish entries to |
+| Models | Download, show size, share between apps, delete |
+| AI runtime | Runs tasks (`ocr`, `embed`, `generate`) through adapters, one GPU job at a time |
+| Actions | Apps declare what they accept, which gives "Send to..." between apps |
+| Sync | Merges records and moves files between devices |
+| Backup | Encrypted export and restore. Same format as file sync |
+
+Core owns storage because sync, backup, search and permissions all need to see the data. It also gives sandboxed plugins storage, which they cannot have on their own.
+
+## App manifest (sketch)
+
+```ts
+export default defineApp({
+  id: "notes",
+  name: "Notes",
+  version: "0.1.0",
+  sdk: 1,
+  permissions: ["files.read", "ai.embed"],
+  collections: {
+    notes: { version: 1, schema: noteSchema, indexes: ["updatedAt"], merge: "keep-both" },
+    prefs: { version: 1, schema: prefsSchema, merge: "latest-per-field" },
+  },
+  actions: [{ id: "create", accepts: ["text/markdown"] }],
+  load: () => import("./app"),
+})
+```
+
+For external plugins the manifest is plain JSON: schemas become JSON Schema and `load` becomes a file path.
+
+## Plugins
+
+**Internal apps** are packages in this repo. They are trusted and lazy-loaded.
+
+**External plugins** run in an iframe with `sandbox="allow-scripts"`. That gives them an opaque origin with no access to our storage. Every SDK call crosses a message channel, and the shell checks permissions there.
+
+- SDK calls are async and their arguments survive structured clone.
+- Permissions are checked for internal apps too.
+- Install from a URL. The shell shows the permissions, stores the code locally and pins its hash. An update that wants more permissions asks again.
+- A plugin author gets an npm SDK, a starter template, and a dev mode that loads from localhost.
+- No marketplace. A plain list of known plugins in the repo is enough at first.
+
+CSP `connect-src 'none'` alone does not stop a plugin from sending data out. Navigating the frame and WebRTC are other routes. Installing plugins from strangers stays behind a developer setting until this has had a threat review.
+
+## Sync
+
+### What the older projects teach
+
+| Project | Approach | Take from it |
+|---|---|---|
+| CineStream | Pairing code, WebRTC through Trystero, public Nostr relays to introduce devices, QR fallback | Transport that knows nothing about the data. Pairing UX, error messages, QR reply with only the missing changes |
+| Phial (habit-tracker) | Encrypted file, last write wins, tombstones | AES-256-GCM backups, distrust of timestamps over 5 minutes ahead, recomputing derived values after a merge |
+| QR drop | Animated fountain-coded QR | Works with no shared network. Limited to 5 MB |
+
+Both merge engines have rules written per data type, and CineStream sends a whole snapshot. Neither fits here: we do not know the apps in advance, and files can be large.
+
+### Merge
+
+Each collection declares a strategy in its manifest:
+
+| Strategy | On conflict |
+|---|---|
+| `latest` | Newest record wins |
+| `latest-per-field` | Newest value wins for each field |
+| `keep-both` | Both versions stay and the user picks. For text people write |
+
+These are declared, not coded, so core can merge data for an app that is not open, or not installed on that device. Live collaborative editing (CRDT) is out of scope.
+
+- Each record has a UUID, a schema version, a deletion marker, and a hybrid logical clock with a device ID. The clock orders changes even when device clocks disagree slightly.
+- `keep-both` needs to know whether two edits were concurrent, so those records also keep the version they were edited from.
+- A device keeps and passes on records for apps it does not have.
+- Records from a newer schema are held until the app is updated.
+- Derived data, such as search entries and embeddings, is rebuilt and not synced.
+- API keys and models never sync.
+
+### Transfer
+
+Devices first compare what they have, then send only missing records. Files go by hash, in chunks, and resume after a break.
+
+| Transport | Both online | Good for | Limit |
+|---|---|---|---|
+| File | No | Backup, moving by hand or cloud drive | Manual |
+| WebRTC | Yes | Everything, including large files | Some networks block direct connections |
+| QR | Same room | Small record changes with no network | No large files |
+| Relay | No | Automatic sync | Needs a server |
+
+All four implement one `Transport` interface and share the merge code. The relay is a small mailbox that holds encrypted changes it cannot read. It is new work: the relays in CineStream only introduce devices and carry no data. Self-hosting it on Cloudflare or Docker should both work.
+
+Order: file, WebRTC, QR, relay.
+
+## Data safety
+
+- Ask for persistent storage once the user has saved something, and show whether the browser granted it.
+- Eviction clears the whole origin at once, so encrypted backup ships in the first release.
+- Web Locks stop two tabs from migrating or writing the same data together.
+- Import and sync input is untrusted. Validate against the schema, cap sizes and preview changes before applying a file.
+
+## Stack
+
+pnpm workspace, TypeScript (strict), React, Vite, Tailwind, shadcn, Dexie (inside core), Zod, Vitest, Playwright. Trystero for WebRTC pairing.
+
+Multi-threaded WASM needs COOP and COEP headers. GitHub Pages cannot set them. Cloudflare can.
+
+```text
+apps/shell          the host app
+apps/<id>           one package per internal app
+packages/sdk        published types and client for app authors
+packages/core       registry, records, files, search, models, backup
+packages/sync       merge, transports
+packages/ai         workers and model adapters
+packages/ui         shared components
+plugins/example     the sandboxed reference plugin
+docs/
+```
+
+## Milestones
+
+| # | Build | Done when |
+|---|---|---|
+| 0a | Spike: one OCR model and one small LFM model take turns in one tab | We know memory use and load time on a normal laptop |
+| 0b | Spike: a sandboxed plugin reads and writes a record over the message channel | We know the cost per call, and whether WASM and workers run inside the sandbox |
+| 0c | Contracts on paper: manifest, records, files, actions, merge | Notes, Scan and a habit tracker can all be described with no special cases |
+| 1 | Shell, registry, SDK, records, files, encrypted backup, Notes, example plugin | A note survives export, wiped storage and restore. The plugin works with only its granted permissions |
+| 2 | Sync: merge engine, file and WebRTC | Two devices edit offline and end up identical. Passes for Notes and the plugin with no app-specific sync code |
+| 3 | Model manager, AI runtime, Scan | A scanned PDF becomes a note through "Send to..." |
+| 4 | Shared search, Ask, API key option | Scan, save, ask works offline from start to finish |
+| 5 | SDK docs, starter template, public release | Someone else builds a plugin from the docs alone |
+| 6 | QR and relay | Changes reach a device that was offline when they were made |
+
+Spike code is thrown away.
