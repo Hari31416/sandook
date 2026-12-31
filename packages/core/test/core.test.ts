@@ -277,7 +277,7 @@ describe('moving a plugin', () => {
   });
 
   // In the order a move does them. Each case stops after one more.
-  const steps = ['noted', 'records moved', 'files moved', 'old plugin deleted'];
+  const steps = ['new plugin saved', 'noted', 'records moved', 'files moved', 'old plugin deleted'];
 
   it.each(steps)('finishes at the next start when stopped after: %s', async (last) => {
     const on = device();
@@ -286,8 +286,9 @@ describe('moving a plugin', () => {
 
     const { store, files, plugins } = await parts(on);
     const old = present(await plugins.get(PLUGIN));
-    await plugins.save({ ...old, key: MOVED }, present(await plugins.files(PLUGIN)));
+    const code = present(await plugins.files(PLUGIN));
     const run = [
+      () => plugins.save({ ...old, key: MOVED }, code, PLUGIN),
       () => plugins.beginMove({ from: PLUGIN, to: MOVED }),
       () => store.moveApp(PLUGIN, MOVED),
       () => files.moveApp(PLUGIN, MOVED),
@@ -299,22 +300,6 @@ describe('moving a plugin', () => {
     const again = await start(on);
     expect(await state(again, PLUGIN)).toBeUndefined();
     await expectData(again, MOVED, file.id);
-  });
-
-  it('leaves both installed, data untouched, when stopped before the move is noted', async () => {
-    const on = device();
-    const { tab, file } = await installedWithData(on);
-    tab.close();
-    const { store, plugins } = await parts(on);
-    const old = present(await plugins.get(PLUGIN));
-    await plugins.save({ ...old, key: MOVED }, present(await plugins.files(PLUGIN)));
-    store.close();
-
-    const again = await start(on);
-    expect(await state(again, PLUGIN)).toBe('ready');
-    expect(await state(again, MOVED)).toBe('ready');
-    await again.core.plugins.remove(MOVED, { deleteData: false });
-    await expectData(again, PLUGIN, file.id);
   });
 
   it('puts the data back when a step fails', async () => {

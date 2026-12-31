@@ -1,0 +1,19 @@
+{
+  "name": "@sandook/example-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "serve": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@sandook/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vite": "^8.4.6"
+  }
+}

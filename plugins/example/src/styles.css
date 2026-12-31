@@ -1,0 +1,55 @@
+/* The variables come from the app's theme, through `sdk.theme.watch`. */
+main {
+  box-sizing: border-box;
+  min-height: 100%;
+  overflow: auto;
+  padding: 1.5rem;
+  background: var(--sandook-bg);
+  color: var(--sandook-text);
+  font: 1rem/1.5 var(--sandook-font-sans);
+}
+input,
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--sandook-surface);
+  border: 1px solid var(--sandook-border-strong);
+  border-radius: var(--sandook-radius);
+  padding: 0.25rem 0.6rem;
+}
+input[type='checkbox'] {
+  accent-color: var(--sandook-accent);
+}
+:focus-visible {
+  outline: 2px solid var(--sandook-focus);
+  outline-offset: 2px;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+li {
+  border-top: 1px solid var(--sandook-border);
+  padding: 0.75rem 0;
+}
+h3 {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+li > *,
+[role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.25rem;
+}
+details {
+  display: block;
+}
+[hidden] {
+  display: none !important;
+}
+[role='alert'] {
+  color: var(--sandook-danger);
+}

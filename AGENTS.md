@@ -7,6 +7,7 @@ change it first, then the code. [docs/plan.md](docs/plan.md) says why.
 
 - `make setup` installs dependencies and git hooks.
 - `make check` must pass before a commit.
+- `make test-browser` (plugin sandbox) and `make test-e2e` (the built shell) use the installed Chrome, headless. Run them after changes to core, the shell or a plugin.
 - `make format`, `make build`, `make dev` (the shell on the fake core), `pnpm run dev` (tests in watch mode).
 
 ## Code rules

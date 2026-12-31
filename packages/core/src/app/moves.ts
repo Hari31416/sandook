@@ -1,5 +1,6 @@
 // Carries a plugin's data to its new URL. The plugins module saves the new plugin, calls `move`,
-// then deletes the old one. A note written first lets the next start finish an interrupted move.
+// then deletes the old one. A note, written with the new plugin and before any data is touched,
+// lets the next start finish an interrupted move.
 import type { FilesModule } from '../files/files.js';
 import type { DurablePluginStore } from '../plugin-store.js';
 import type { RecordStore } from '../store.js';

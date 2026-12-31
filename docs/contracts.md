@@ -59,6 +59,10 @@ type JsonSchema = Record<string, unknown>
 
 **Install.** The manifest URL is https, or http on localhost, and its server must send CORS headers. Files sit in the manifest's folder. A redirect to another site is refused. Entry files are at most 10 MB and an icon 256 KB. An offer to install, update or move expires after 10 minutes. A move must keep the same `id`.
 
+**In the sandbox** there are no form submissions, pop-ups, `alert`, downloads or network requests. A `submit` event never fires, so a plugin handles clicks and Enter itself.
+
+**Theme.** `theme.watch` gives CSS variables named `--sandook-*`, such as `--sandook-bg`, `--sandook-surface`, `--sandook-text`, `--sandook-text-muted`, `--sandook-border`, `--sandook-accent`, `--sandook-danger`, `--sandook-focus`, `--sandook-radius` and `--sandook-font-sans`. Plugins depend on these names, so renaming one is a breaking change.
+
 **Files between apps.** An app can send, and an action can return, only files it can reach itself. A file ID alone gives no access.
 
 **Schemas** use a small part of JSON Schema: objects, arrays, strings, numbers, integers, booleans, `null`, `enum`, `anyOf`, lengths and ranges. No `$ref`, and no `pattern`, because a hostile regular expression can hang the core. A record is always an object.

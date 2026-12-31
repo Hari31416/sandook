@@ -1,8 +1,8 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup dev build format format-check lint typecheck test test-browser check hooks pre-commit
+.PHONY: help setup dev build format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
 
 help: ## Show the targets
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 setup: ## Install dependencies and git hooks
 	pnpm install
@@ -31,6 +31,9 @@ test: ## Run the tests once
 
 test-browser: ## Run the browser tests on the installed Chrome
 	pnpm exec vitest run --config tests/plugins/vitest.config.ts
+
+test-e2e: ## Run the end-to-end tests of the built shell on the installed Chrome
+	pnpm exec vitest run --config tests/e2e/vitest.config.ts
 
 check: ## Format check, lint, type-check and test, in parallel
 	$(MAKE) -j4 format-check lint typecheck test

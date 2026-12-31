@@ -29,10 +29,13 @@ export function durablePluginStore(db: CoreDb): DurablePluginStore {
     list: () => guard(async () => await db.plugins.toArray()),
     get: (key) => guard(async () => await db.plugins.get(key)),
     files: (key) => guard(async () => (await db.pluginFiles.get(key))?.files),
-    save: (plugin: InstalledPlugin, files) =>
+    save: (plugin: InstalledPlugin, files, movedFrom) =>
       write(async () => {
         await db.plugins.put(plugin);
         await db.pluginFiles.put({ key: plugin.key, files });
+        if (movedFrom !== undefined) {
+          await db.local.put({ key: MOVE + movedFrom, value: plugin.key });
+        }
       }),
     delete: (key) =>
       write(async () => {

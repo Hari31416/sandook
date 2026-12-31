@@ -157,7 +157,8 @@ export function createPlugins(options: PluginsOptions): Plugins {
       hashes: downloaded.hashes,
     };
     if (from) stopAll(from.key);
-    await store.save(plugin, downloaded.files);
+    const movedFrom = offer.kind === 'move' ? from?.key : undefined;
+    await store.save(plugin, downloaded.files, movedFrom);
     if (offer.kind === 'move' && from) {
       try {
         await options.moveData(from.key, offer.key);

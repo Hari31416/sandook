@@ -22,8 +22,11 @@ export interface PluginStore {
   list(): Promise<InstalledPlugin[]>;
   get(key: AppKey): Promise<InstalledPlugin | undefined>;
   files(key: AppKey): Promise<PluginFiles | undefined>;
-  /** Writes the plugin and its files together, replacing any under the same key. */
-  save(plugin: InstalledPlugin, files: PluginFiles): Promise<void>;
+  /**
+   * Writes the plugin and its files together, replacing any under the same key. `movedFrom` is the
+   * key it moves from: a durable store notes the move in the same write.
+   */
+  save(plugin: InstalledPlugin, files: PluginFiles, movedFrom?: AppKey): Promise<void>;
   delete(key: AppKey): Promise<void>;
 }
 
