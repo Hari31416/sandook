@@ -7,7 +7,7 @@ change it first, then the code. [docs/plan.md](docs/plan.md) says why.
 
 - `make setup` installs dependencies and git hooks.
 - `make check` must pass before a commit.
-- `make format`, `make build`, `make dev` (tests in watch mode).
+- `make format`, `make build`, `make dev` (the shell on the fake core), `pnpm run dev` (tests in watch mode).
 
 ## Code rules
 

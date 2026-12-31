@@ -8,10 +8,10 @@ setup: ## Install dependencies and git hooks
 	pnpm install
 	$(MAKE) hooks
 
-dev: ## Re-run tests on every change
-	pnpm run dev
+dev: ## Run the shell on the fake core
+	pnpm --filter @sandook/shell run dev
 
-build: ## Build the publishable SDK
+build: ## Build the shell and publishable packages
 	pnpm run build
 
 format: ## Format all files

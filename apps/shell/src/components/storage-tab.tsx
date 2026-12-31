@@ -1,0 +1,371 @@
+import type { Core, Persistence, StorageUsage, StoredFile } from '@sandook/core';
+import { Badge, Button, Progress } from '@sandook/ui';
+import { RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorMessage, formatBytes, formatMimeLabel, plural } from '../format';
+import { ConfirmDialog } from './confirm-dialog';
+
+type PendingConfirm =
+  | {
+      kind: 'clearApp';
+      app: string;
+      name: string;
+      installed: boolean;
+      records: number;
+      fileCount: number;
+    }
+  | {
+      kind: 'deleteFiles';
+      ids: string[];
+      label: string;
+      bytes: number;
+    };
+
+export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged: () => void }) {
+  const [usage, setUsage] = useState<StorageUsage | undefined>(undefined);
+  const [files, setFiles] = useState<StoredFile[]>([]);
+  const [unused, setUnused] = useState<StoredFile[]>([]);
+  const [persistence, setPersistence] = useState<Persistence | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [persistBusy, setPersistBusy] = useState(false);
+  const [persistError, setPersistError] = useState<string | undefined>(undefined);
+  const [confirm, setConfirm] = useState<PendingConfirm | undefined>(undefined);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | undefined>(undefined);
+  const timerRef = useRef<number | undefined>(undefined);
+
+  const load = useCallback(
+    async (background = false) => {
+      if (!background) setLoading(true);
+      setError(undefined);
+      try {
+        const [nextUsage, nextFiles, nextUnused, nextPersistence] = await Promise.all([
+          core.storage.usage(),
+          core.files.list(),
+          core.files.unused(),
+          core.storage.persistence(),
+        ]);
+        setUsage(nextUsage);
+        setFiles(nextFiles);
+        setUnused(nextUnused);
+        setPersistence(nextPersistence);
+      } catch (err) {
+        setError(errorMessage(err, 'Could not load storage details.'));
+      } finally {
+        if (!background) setLoading(false);
+      }
+    },
+    [core],
+  );
+
+  useEffect(() => {
+    void load(false);
+    const stop = core.watch((topic) => {
+      if (topic !== 'storage' && topic !== 'files' && topic !== 'records' && topic !== 'apps') {
+        return;
+      }
+      if (timerRef.current !== undefined) return;
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = undefined;
+        void load(true);
+      }, 50);
+    });
+    return () => {
+      stop();
+      if (timerRef.current !== undefined) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = undefined;
+      }
+    };
+  }, [core, load]);
+
+  const fileCountForApp = (appKey: string) =>
+    files.filter((file) => file.apps.includes(appKey)).length;
+
+  const requestPersist = async () => {
+    setPersistBusy(true);
+    setPersistError(undefined);
+    try {
+      const next = await core.storage.requestPersistence();
+      setPersistence(next);
+      onDataChanged();
+    } catch (err) {
+      setPersistError(errorMessage(err, 'Could not request persistent storage.'));
+    } finally {
+      setPersistBusy(false);
+    }
+  };
+
+  const runConfirm = async () => {
+    if (!confirm) return;
+    setConfirmBusy(true);
+    setConfirmError(undefined);
+    try {
+      if (confirm.kind === 'clearApp') {
+        await core.apps.clearData(confirm.app);
+      } else {
+        await core.files.deleteUnused(confirm.ids);
+      }
+      setConfirm(undefined);
+      await load(true);
+      onDataChanged();
+    } catch (err) {
+      setConfirmError(errorMessage(err, 'Could not delete data.'));
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  if (loading && !usage) {
+    return <p className="text-sm text-muted-foreground">Loading storage usage...</p>;
+  }
+
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-col gap-3 rounded-md border border-destructive/40 bg-destructive-soft p-4 text-sm text-destructive"
+      >
+        <p>{error}</p>
+        <div>
+          <Button variant="outline" onClick={() => void load(false)}>
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const usedBytes = usage?.usedBytes ?? 0;
+  const quotaBytes = usage?.quotaBytes ?? 0;
+  const availableBytes = Math.max(0, quotaBytes - usedBytes);
+  const totalUnusedBytes = unused.reduce((sum, file) => sum + file.size, 0);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-3" aria-labelledby="storage-overview-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="storage-overview-heading" className="text-base font-semibold text-foreground">
+            Space used
+          </h2>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {formatBytes(usedBytes)} used · {formatBytes(availableBytes)} available
+          </p>
+        </div>
+        <Progress
+          value={usedBytes}
+          max={quotaBytes > 0 ? quotaBytes : 1}
+          aria-label="Storage used"
+        />
+      </section>
+
+      <section
+        className="flex flex-col gap-3 border-t border-border pt-6"
+        aria-labelledby="persistence-heading"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="persistence-heading" className="text-base font-semibold text-foreground">
+              Browser persistence
+            </h2>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              {persistence === 'persisted'
+                ? 'The browser agreed not to clear this site automatically when disk space runs low.'
+                : persistence === 'not-persisted'
+                  ? 'The browser may clear everything stored for this site when disk space runs low. Export encrypted backups regularly.'
+                  : 'This browser does not report or grant persistent storage.'}
+            </p>
+          </div>
+          {persistence === 'not-persisted' ? (
+            <Button variant="outline" onClick={() => void requestPersist()} disabled={persistBusy}>
+              {persistBusy ? 'Requesting...' : 'Ask the browser to keep it'}
+            </Button>
+          ) : null}
+        </div>
+        {persistError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {persistError}
+          </p>
+        ) : null}
+      </section>
+
+      <section
+        className="flex flex-col gap-3 border-t border-border pt-6"
+        aria-labelledby="per-app-storage-heading"
+      >
+        <div>
+          <h2 id="per-app-storage-heading" className="text-base font-semibold text-foreground">
+            Data by app
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Clearing an app deletes its records and ends its access to files. Files no other app
+            uses move to unused files below.
+          </p>
+        </div>
+
+        {!usage || usage.apps.length === 0 ? (
+          <p className="py-2 text-sm text-muted-foreground">No app data stored yet.</p>
+        ) : (
+          <ul className="divide-y divide-border border-y border-border">
+            {usage.apps.map((entry) => {
+              const fileCount = fileCountForApp(entry.app);
+              const parts: string[] = [];
+              if (entry.records > 0 || fileCount === 0) {
+                parts.push(
+                  entry.records > 0
+                    ? `${plural(entry.records, 'record')} (${formatBytes(entry.recordBytes)})`
+                    : 'No records',
+                );
+              }
+              if (fileCount > 0) {
+                parts.push(`${plural(fileCount, 'file')} (${formatBytes(entry.fileBytes)})`);
+              }
+              return (
+                <li
+                  key={entry.app}
+                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {entry.name}
+                      </span>
+                      {!entry.installed ? <Badge variant="neutral">Not installed</Badge> : null}
+                    </div>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {parts.join(' · ')}
+                    </p>
+                  </div>
+                  <Button
+                    variant="quiet-destructive"
+                    className="self-start sm:self-auto -ml-3 sm:ml-0"
+                    disabled={entry.records === 0 && fileCount === 0}
+                    onClick={() => {
+                      setConfirmError(undefined);
+                      setConfirm({
+                        kind: 'clearApp',
+                        app: entry.app,
+                        name: entry.name,
+                        installed: entry.installed,
+                        records: entry.records,
+                        fileCount,
+                      });
+                    }}
+                  >
+                    Clear data
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section
+        className="flex flex-col gap-3 border-t border-border pt-6"
+        aria-labelledby="unused-files-heading"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="unused-files-heading" className="text-base font-semibold text-foreground">
+              Unused files
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Files that no installed or removed app can reach.
+            </p>
+          </div>
+          {unused.length > 1 ? (
+            <Button
+              variant="quiet-destructive"
+              onClick={() => {
+                setConfirmError(undefined);
+                setConfirm({
+                  kind: 'deleteFiles',
+                  ids: unused.map((f) => f.id),
+                  label: plural(unused.length, 'unused file'),
+                  bytes: totalUnusedBytes,
+                });
+              }}
+            >
+              Delete all unused ({formatBytes(totalUnusedBytes)})
+            </Button>
+          ) : null}
+        </div>
+
+        {unused.length === 0 ? (
+          <p className="py-2 text-sm text-muted-foreground">No unused files.</p>
+        ) : (
+          <ul className="divide-y divide-border border-y border-border">
+            {unused.map((file) => (
+              <li
+                key={file.id}
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-medium text-foreground">
+                      {file.name}
+                    </span>
+                    {!file.here ? <Badge variant="warning">Not on this device</Badge> : null}
+                  </div>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {formatMimeLabel(file.mime)} · {formatBytes(file.size)}
+                  </p>
+                </div>
+                <Button
+                  variant="quiet-destructive"
+                  className="self-start sm:self-auto -ml-3 sm:ml-0"
+                  onClick={() => {
+                    setConfirmError(undefined);
+                    setConfirm({
+                      kind: 'deleteFiles',
+                      ids: [file.id],
+                      label: file.name,
+                      bytes: file.size,
+                    });
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Delete
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={
+          confirm?.kind === 'clearApp'
+            ? `Clear data for ${confirm.name}`
+            : `Delete ${confirm?.label ?? 'files'}`
+        }
+        description={
+          confirm?.kind === 'clearApp'
+            ? `Deletes ${plural(confirm.records, 'record')} and ${
+                confirm.installed ? 'its ' : ''
+              }access to ${plural(confirm.fileCount, 'file')}.${
+                confirm.installed ? ' The app stays installed.' : ' The app is not installed.'
+              }`
+            : confirm
+              ? `Erases ${confirm.label} (${formatBytes(confirm.bytes)}) from this device. No app can reach ${
+                  confirm.ids.length === 1 ? 'it' : 'them'
+                }.`
+              : ''
+        }
+        confirmLabel={confirm?.kind === 'clearApp' ? 'Clear data' : 'Delete'}
+        destructive
+        busy={confirmBusy}
+        error={confirmError}
+        onConfirm={() => void runConfirm()}
+        onClose={() => {
+          setConfirm(undefined);
+          setConfirmError(undefined);
+        }}
+      />
+    </div>
+  );
+}
