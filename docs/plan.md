@@ -1,6 +1,6 @@
 # Sandook: plan
 
-Status: agreed, 2026-12-31. Milestone 0 is done. Now: [milestone 1](milestone-1.md).
+Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. Next: milestone 2.
 
 Sandook (संदूक) is a trunk where a household keeps its things.
 
