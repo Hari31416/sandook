@@ -25,7 +25,7 @@ Search in this milestone is plain text matching over the fields a manifest decla
 ## Rules for the code
 
 - `packages/` never imports from `apps/` or `plugins/`, and never names an app. Lint enforces it.
-- Apps import only `@sandook/sdk` and `@sandook/ui`.
+- Apps import only `@sandook/sdk` and `@sandook/ui`. The one exception is `apps/shell/src/internal-apps.ts`, which hands the internal apps to core and loads their code with `import()`.
 - Only `packages/core` touches IndexedDB, OPFS and Web Locks.
 - Core has no React. The shell has no storage code.
 - One bound `Sdk` per app. The core binds the app's identity when it makes one, and no call accepts an app ID.

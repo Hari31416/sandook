@@ -1,0 +1,39 @@
+.DEFAULT_GOAL := help
+.PHONY: help setup dev build format format-check lint typecheck test check hooks pre-commit
+
+help: ## Show the targets
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+
+setup: ## Install dependencies and git hooks
+	pnpm install
+	$(MAKE) hooks
+
+dev: ## Re-run tests on every change
+	pnpm run dev
+
+build: ## Build the publishable SDK
+	pnpm run build
+
+format: ## Format all files
+	pnpm run format
+
+format-check:
+	pnpm run format:check
+
+lint: ## Lint, including the import boundaries
+	pnpm run lint
+
+typecheck: ## Type-check every package
+	pnpm run typecheck
+
+test: ## Run the tests once
+	pnpm run test
+
+check: ## Format check, lint, type-check and test, in parallel
+	$(MAKE) -j4 format-check lint typecheck test
+
+hooks: ## Install the pre-commit hooks
+	uvx pre-commit install
+
+pre-commit: ## Run every hook on all files
+	uvx pre-commit run --all-files

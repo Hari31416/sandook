@@ -57,7 +57,11 @@ type JsonSchema = Record<string, unknown>
 
 **Entry.** `ui` runs in the page. `logic` runs in a worker and handles actions and migrations. An app with a screen and no actions needs only `ui`. An internal app's entries are lazy-loaded packages. An external plugin's are single files with pinned hashes.
 
-**Schemas** use a small part of JSON Schema: objects, arrays, strings, numbers, integers, booleans, `null`, `enum`, `anyOf`, lengths and ranges. No `$ref`, and no `pattern`, because a hostile regular expression can hang the core. Authors can write Zod and generate the JSON.
+**Schemas** use a small part of JSON Schema: objects, arrays, strings, numbers, integers, booleans, `null`, `enum`, `anyOf`, lengths and ranges. No `$ref`, and no `pattern`, because a hostile regular expression can hang the core. A record is always an object.
+
+Authors can write Zod and generate the JSON, so two things Zod emits are accepted: lists of types and `const`. `additionalProperties: false` is accepted but ignored, because core keeps fields it does not know. `z.record`, discriminated unions and `.default()` produce keywords outside the subset and are refused.
+
+**Limits.** A manifest is at most 64 KB, and a schema at most 16 levels deep. Unknown keys are refused. Collection names and action IDs start with a lowercase letter and use letters, digits and `-`. File paths are relative to the manifest. A search route must contain `{id}`.
 
 **No network permission.** None of the three apps needs one, and the sandbox blocks all network. It can be added later.
 
@@ -213,7 +217,7 @@ What users will notice:
 
 ### Rules around the merge
 
-- **Wrong clocks.** Changes stamped more than 5 minutes ahead are held, and the user is told which device's clock is off. They apply once the time passes. Dropping them would leave devices different for good.
+- **Wrong clocks.** Changes stamped more than 5 minutes ahead are held, and the user is told which device's clock is off. Devices get a name the user can change in milestone 2. Until then the shell shows a short device ID. They apply once the time passes. Dropping them would leave devices different for good.
 - **Device ID.** A new one is made whenever storage is new, including after a restore. Reusing one would make new versions look already seen.
 - **Restore** merges by default. "Replace" wipes this device first, but a later sync brings back newer data from other devices, and the dialog says so.
 - **Deletion markers** are kept. Removing them would let a device that was away for months bring deleted records back.

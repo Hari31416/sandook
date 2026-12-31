@@ -1,0 +1,195 @@
+import { matchesMime, SdkError, type UiEntry } from '@sandook/sdk';
+import type { ActionChoice, AppInfo, AppKey, Core, CoreTopic, ShellHooks } from '../core.js';
+import { fakeBackup } from './fake-backup.js';
+import type { FakeContext, FakeState } from './fake-context.js';
+import { fakeFiles } from './fake-files.js';
+import { fakeShellHooks } from './fake-hooks.js';
+import { fakePlugins } from './fake-plugins.js';
+import { fakeSdk, type FakeStore } from './fake-sdk.js';
+import { fakeStorage } from './fake-storage.js';
+import { sampleData } from './samples.js';
+
+export interface FakeCore extends Core {
+  /** Changes the state and tells watchers to reload. */
+  set(state: Partial<FakeState>): void;
+}
+
+export function createFakeCore(
+  initial: Partial<FakeState> = {},
+  shell: ShellHooks = fakeShellHooks(),
+): FakeCore {
+  const state: FakeState = {
+    empty: false,
+    loading: false,
+    error: undefined,
+    persistence: 'persisted',
+    installAllowed: true,
+    conflicts: false,
+    ...initial,
+  };
+  const sample = sampleData();
+  const watchers = new Set<(topic: CoreTopic) => void>();
+  const changed = (...topics: CoreTopic[]) =>
+    topics.forEach((topic) => watchers.forEach((fn) => fn(topic)));
+  const store: FakeStore = {
+    records: sample.records,
+    files: sample.files,
+    content: new Map(),
+    changed: (topic) => changed(topic, 'storage'),
+  };
+  const apps: AppInfo[] = sample.apps;
+  let waiting: (() => void)[] = [];
+  let lastId = 0;
+
+  function empty() {
+    apps.length = 0;
+    store.records.length = 0;
+    store.files.length = 0;
+  }
+  if (state.empty) empty();
+
+  async function gate(): Promise<void> {
+    while (state.loading) await new Promise<void>((resolve) => waiting.push(resolve));
+    if (state.error) throw state.error;
+  }
+
+  function app(key: AppKey): AppInfo {
+    const found = apps.find((a) => a.key === key);
+    if (!found) throw new SdkError('not-found');
+    return found;
+  }
+
+  function deleteData(key: AppKey) {
+    store.records.splice(0, Infinity, ...store.records.filter((r) => r.app !== key));
+    for (const file of store.files) file.apps = file.apps.filter((owner) => owner !== key);
+  }
+
+  const context: FakeContext = {
+    state,
+    sample,
+    store,
+    apps,
+    gate,
+    app,
+    nextId: (prefix) => `${prefix}-${++lastId}`,
+    deleteData,
+    changed,
+  };
+
+  const core: FakeCore = {
+    set(next) {
+      Object.assign(state, next);
+      if (next.empty) empty();
+      if (next.empty === false && apps.length === 0) {
+        const fresh = sampleData();
+        apps.push(...fresh.apps);
+        store.records.push(...fresh.records);
+        store.files.push(...fresh.files);
+      }
+      if (!state.loading) {
+        waiting.forEach((resolve) => resolve());
+        waiting = [];
+      }
+      changed('apps', 'files', 'storage', 'records');
+    },
+    apps: {
+      list: async () => {
+        await gate();
+        return structuredClone(apps);
+      },
+      sdk: async (key) => {
+        await gate();
+        return fakeSdk(app(key).key, store, core, shell);
+      },
+      loadUi: async (key) => {
+        await gate();
+        const found = app(key);
+        if (found.source !== 'internal' || !found.manifest.entry.ui) {
+          throw new SdkError('not-found');
+        }
+        const ui: UiEntry = {
+          mount: (root) => {
+            root.textContent = `${found.manifest.name} (sample app)`;
+            return () => void (root.textContent = '');
+          },
+        };
+        return ui;
+      },
+      mountPlugin: async (key, container) => {
+        await gate();
+        const found = app(key);
+        if (found.source !== 'plugin') throw new SdkError('not-found');
+        if (found.state.status === 'unsupported') throw new SdkError('unsupported');
+        container.textContent = `${found.manifest.name} (sample plugin)`;
+        return () => void (container.textContent = '');
+      },
+      clearData: async (key) => {
+        await gate();
+        deleteData(app(key).key);
+        changed('files', 'storage', 'records');
+      },
+    },
+    plugins: fakePlugins(context),
+    actions: {
+      matching: async (mimes) => {
+        await gate();
+        return apps.flatMap((a): ActionChoice[] =>
+          (a.manifest.actions ?? [])
+            .filter((action) => mimes.every((mime) => matchesMime(action.accepts, mime)))
+            .map((action) => ({ app: a.key, appName: a.manifest.name, action })),
+        );
+      },
+      run: async (choice, items, options) => {
+        await gate();
+        if (options?.signal?.aborted) throw new SdkError('cancelled');
+        const target = app(choice.app).key;
+        for (const item of items) {
+          if (item.kind !== 'file') continue;
+          const found = store.files.find((f) => f.id === item.fileId);
+          if (!found) throw new SdkError('not-found');
+          if (!found.apps.includes(target)) found.apps.push(target);
+        }
+        options?.onProgress?.(1, 1);
+        shell.route.go(target, '/');
+        return { open: '/' };
+      },
+    },
+    files: fakeFiles(context),
+    storage: fakeStorage(context),
+    backup: fakeBackup(context),
+    conflicts: async () => {
+      await gate();
+      return state.conflicts && !state.empty ? structuredClone(sample.conflicts) : [];
+    },
+    held: async () => {
+      await gate();
+      return state.conflicts && !state.empty ? structuredClone(sample.held) : [];
+    },
+    search: async (text, options) => {
+      await gate();
+      const wanted = text.trim().toLowerCase();
+      if (!wanted) return [];
+      return apps
+        .flatMap((a) =>
+          store.records.flatMap((r) => {
+            const search = a.manifest.collections?.[r.collection]?.search;
+            if (r.app !== a.key || !search) return [];
+            const title = String(r.data[search.title] ?? '');
+            const body = (search.text ?? []).map((field) => String(r.data[field] ?? '')).join(' ');
+            const inTitle = title.toLowerCase().includes(wanted);
+            if (!inTitle && !body.toLowerCase().includes(wanted)) return [];
+            const route = search.route.replace('{id}', encodeURIComponent(r.id));
+            const score = inTitle ? 2 : 1;
+            return [{ title, snippet: body.slice(0, 120), app: a.key, route, score }];
+          }),
+        )
+        .sort((a, b) => b.score - a.score)
+        .slice(0, options?.limit);
+    },
+    watch: (fn) => {
+      watchers.add(fn);
+      return () => void watchers.delete(fn);
+    },
+  };
+  return core;
+}

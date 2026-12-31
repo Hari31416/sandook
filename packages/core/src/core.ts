@@ -1,0 +1,229 @@
+// What the shell codes against. Failed calls reject with SdkError.
+import type {
+  ActionResult,
+  ActionSpec,
+  FileInfo,
+  Hit,
+  Item,
+  LogicEntry,
+  Manifest,
+  Permission,
+  Sdk,
+  Stop,
+  UiEntry,
+} from '@sandook/sdk';
+
+/** What data is stored under: the `id` of an internal app, the manifest URL of a plugin. */
+export type AppKey = string;
+
+export type CreateCore = (options: CoreOptions) => Promise<Core>;
+
+export interface CoreOptions {
+  apps: InternalApp[];
+  shell: ShellHooks;
+}
+
+export interface InternalApp {
+  /** The raw JSON. Core validates it and refuses to start if it is invalid. */
+  manifest: unknown;
+  iconUrl?: string;
+  loadUi?: () => Promise<UiEntry>;
+  loadLogic?: () => Promise<LogicEntry>;
+}
+
+/** What only the shell can do: dialogs, routing and theme. */
+export interface ShellHooks {
+  /** Resolves to undefined when the user cancels. */
+  chooseAction(request: {
+    from: AppKey;
+    items: Item[];
+    choices: ActionChoice[];
+  }): Promise<({ choice: ActionChoice } & RunOptions) | undefined>;
+  /** Behind `files.pick`. Resolves to an empty list when the user cancels. */
+  pickFiles(request: { app: AppKey; accept?: string[]; multiple: boolean }): Promise<PickedFile[]>;
+  /** Behind `files.export`. */
+  saveFile(file: { name: string; data: Blob }): Promise<void>;
+  /** A plugin reached its storage limit. True lets it keep writing. */
+  allowMoreStorage(request: { app: AppKey; usedBytes: number }): Promise<boolean>;
+  route: {
+    current(app: AppKey): string;
+    /** Also used to follow the `open` route an action returns. */
+    go(app: AppKey, path: string): void;
+    watch(app: AppKey, fn: (path: string) => void): Stop;
+  };
+  theme: { watch(fn: (tokens: Record<string, string>) => void): Stop };
+}
+
+export type PickedFile = { kind: 'upload'; file: File } | { kind: 'stored'; fileId: string };
+
+export interface RunOptions {
+  signal?: AbortSignal;
+  onProgress?: (done: number, total?: number) => void;
+}
+
+export interface Core {
+  apps: {
+    list(): Promise<AppInfo[]>;
+    /** The `Sdk` bound to this app. */
+    sdk(app: AppKey): Promise<Sdk>;
+    /** Internal apps with a screen only. Loads the app's code on first use. */
+    loadUi(app: AppKey): Promise<UiEntry>;
+    /**
+     * Plugins only. Puts the sandboxed frame into `container`; calling the result removes it.
+     * Rejects with `unsupported` if this browser cannot contain a plugin.
+     */
+    mountPlugin(app: AppKey, container: HTMLElement): Promise<Stop>;
+    /** Deletes the app's records and its access to files. The app stays installed. */
+    clearData(app: AppKey): Promise<void>;
+  };
+  plugins: {
+    /** The developer setting. While off, which is the default, every `offer` rejects with `denied`. */
+    installAllowed(): Promise<boolean>;
+    /** Turning it off leaves installed plugins running. */
+    setInstallAllowed(allowed: boolean): Promise<void>;
+    /**
+     * Each `offer` call fetches and hashes the code but changes nothing. `accept` installs exactly
+     * what was offered, after the user has seen its permissions.
+     */
+    offerInstall(manifestUrl: string): Promise<PluginOffer>;
+    /** Undefined when the plugin is up to date. */
+    offerUpdate(app: AppKey): Promise<PluginOffer | undefined>;
+    /** Moving a plugin to another URL carries its data over, so the user must approve. */
+    offerMove(app: AppKey, manifestUrl: string): Promise<PluginOffer>;
+    accept(offerId: string): Promise<AppKey>;
+    decline(offerId: string): Promise<void>;
+    remove(app: AppKey, options: { deleteData: boolean }): Promise<void>;
+  };
+  actions: {
+    /** Actions that accept all of these types, for dropped files and the command palette. */
+    matching(mimes: string[]): Promise<ActionChoice[]>;
+    /** Gives the target access to delivered files and follows the `open` route it returns. */
+    run(choice: ActionChoice, items: Item[], options?: RunOptions): Promise<ActionResult>;
+  };
+  files: {
+    list(): Promise<StoredFile[]>;
+    /** Files that no app can reach. */
+    unused(): Promise<StoredFile[]>;
+    /** Stores a file opened or dropped on the shell. No app can reach it until it is delivered. */
+    add(file: File): Promise<FileInfo>;
+    read(id: string): Promise<Blob>;
+    /** Erases content. Rejects with `denied`, erasing nothing, if any of them is in use. */
+    deleteUnused(ids: string[]): Promise<void>;
+  };
+  storage: {
+    usage(): Promise<StorageUsage>;
+    persistence(): Promise<Persistence>;
+    requestPersistence(): Promise<Persistence>;
+  };
+  backup: {
+    export(passphrase: string): Promise<Blob>;
+    /**
+     * Reads a backup without changing anything. Rejects with `denied` for a wrong passphrase and
+     * `invalid` for a damaged file.
+     */
+    preview(file: Blob, passphrase: string, mode: RestoreMode): Promise<RestorePreview>;
+    restore(previewId: string): Promise<void>;
+    discard(previewId: string): Promise<void>;
+  };
+  conflicts(): Promise<Conflict[]>;
+  held(): Promise<HeldRecord[]>;
+  /** Across all apps. */
+  search(text: string, options?: { limit?: number }): Promise<Hit[]>;
+  /** Says which lists are out of date, including after changes from another tab. */
+  watch(fn: (topic: CoreTopic) => void): Stop;
+}
+
+export type CoreTopic = 'apps' | 'files' | 'storage' | 'records';
+
+export interface AppInfo {
+  key: AppKey;
+  source: 'internal' | 'plugin';
+  manifest: Manifest;
+  iconUrl?: string;
+  state: AppState;
+}
+
+export type AppState =
+  | { status: 'ready' }
+  | { status: 'migrating' }
+  | { status: 'failed'; reason: string }
+  /** This browser cannot contain the plugin, so it will not run. */
+  | { status: 'unsupported' };
+
+export interface PluginOffer {
+  id: string;
+  kind: 'install' | 'update' | 'move';
+  key: AppKey;
+  manifest: Manifest;
+  /** Permissions the user has not approved for this plugin yet. */
+  addedPermissions: Permission[];
+}
+
+export interface ActionChoice {
+  app: AppKey;
+  appName: string;
+  action: ActionSpec;
+}
+
+export interface StoredFile extends FileInfo {
+  apps: AppKey[];
+}
+
+export interface StorageUsage {
+  usedBytes: number;
+  quotaBytes: number;
+  /** Includes apps that are not installed but still have data here. */
+  apps: {
+    app: AppKey;
+    name: string;
+    installed: boolean;
+    records: number;
+    recordBytes: number;
+    fileBytes: number;
+  }[];
+  unusedFileBytes: number;
+}
+
+export type Persistence = 'persisted' | 'not-persisted' | 'unsupported';
+
+/** `replace` wipes this device first. A later sync can bring back newer data from other devices. */
+export type RestoreMode = 'merge' | 'replace';
+
+export interface RestorePreview {
+  id: string;
+  mode: RestoreMode;
+  createdAt: number;
+  apps: {
+    app: AppKey;
+    name: string;
+    installed: boolean;
+    added: number;
+    changed: number;
+    removed: number;
+    conflicts: number;
+    held: number;
+  }[];
+  files: { added: number; bytes: number };
+}
+
+export interface RecordRef {
+  app: AppKey;
+  appName: string;
+  collection: string;
+  id: string;
+}
+
+export interface Conflict extends RecordRef {
+  title: string;
+  /** Where the app shows the record, if its collection declares a search route. */
+  route?: string;
+  versions: number;
+}
+
+/** A change that is kept but not applied. */
+export interface HeldRecord extends RecordRef {
+  reason:
+    | { kind: 'clock-ahead'; deviceId: string; appliesAt: number }
+    | { kind: 'newer-version'; version: number }
+    | { kind: 'invalid'; problems: string[] };
+}

@@ -1,0 +1,32 @@
+import { SdkError } from '@sandook/sdk';
+import type { AppInfo, AppKey, CoreTopic, Persistence } from '../core.js';
+import type { FakeStore } from './fake-sdk.js';
+import type { sampleData } from './samples.js';
+
+export interface FakeState {
+  /** Nothing installed and nothing stored. */
+  empty: boolean;
+  /** Calls stay pending until this is set back to false. */
+  loading: boolean;
+  /** Every call rejects with this. */
+  error: SdkError | undefined;
+  persistence: Persistence;
+  /** The developer setting. On by default here, unlike the real core. */
+  installAllowed: boolean;
+  /** Records in conflict and held records. */
+  conflicts: boolean;
+}
+
+/** What the parts of the fake share. */
+export interface FakeContext {
+  state: FakeState;
+  sample: ReturnType<typeof sampleData>;
+  store: FakeStore;
+  apps: AppInfo[];
+  /** Applies the loading and error states to a call. */
+  gate(): Promise<void>;
+  app(key: AppKey): AppInfo;
+  nextId(prefix: string): string;
+  deleteData(key: AppKey): void;
+  changed(...topics: CoreTopic[]): void;
+}
