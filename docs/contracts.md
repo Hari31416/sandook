@@ -1,0 +1,395 @@
+# SDK contracts
+
+Status: draft for review, 2026-12-31. Covers the manifest, records, files, actions and merge. The AI contract is only sketched and gets fixed in milestone 3.
+
+Every part was checked against three apps: Notes, Scan and a habit tracker. See [Walkthrough](#walkthrough).
+
+## Ground rules
+
+- An app sees one object, `sdk`. Internal apps and external plugins get the same one.
+- Every call is async, and its arguments survive structured clone.
+- The core assigns the app's identity. An app never sends its own ID.
+- An app reaches its own data without asking. Permissions cover everything else.
+- What core must do for an app that is closed or not installed is declared in the manifest, not coded. That covers merging, indexing and validating.
+
+## Manifest
+
+A JSON file. Internal and external apps use the same format.
+
+```ts
+interface Manifest {
+  manifest: 1
+  id: string                    // ^[a-z][a-z0-9-]{1,39}$
+  name: string
+  version: string               // semver, shown to the user
+  sdk: 1
+  description?: string
+  icon?: string                 // path to an SVG or PNG
+  entry: { ui?: string; logic?: string }   // at least one
+  permissions?: Permission[]
+  frame?: { isolated?: boolean; clipboardWrite?: boolean }
+  collections?: Record<string, Collection>
+  actions?: ActionSpec[]
+}
+
+type Permission = 'search.all' | 'ai.ocr' | 'ai.embed' | 'ai.generate'
+
+interface Collection {
+  version: number               // raise only for a breaking change
+  schema: JsonSchema
+  merge: 'latest' | 'latest-per-field' | 'keep-both'
+  sync?: boolean                // default true. false keeps it on this device
+  indexes?: string[]            // top-level fields
+  search?: { title: string; text?: string[]; route: string }  // route: "/note/{id}"
+}
+
+interface ActionSpec {
+  id: string
+  title: string                 // "New note from text"
+  accepts: string[]             // MIME types, "image/*" allowed
+  returns?: string[]
+}
+
+type JsonSchema = Record<string, unknown>
+```
+
+**Identity.** An internal app is known by its `id`. An external plugin is known by its manifest URL, because anyone can claim an `id`. The core stores data under that key, so a plugin from another URL can never open it. Moving a plugin to a new URL needs the user's approval.
+
+**Entry.** `ui` runs in the page. `logic` runs in a worker and handles actions and migrations. An app with a screen and no actions needs only `ui`. An internal app's entries are lazy-loaded packages. An external plugin's are single files with pinned hashes.
+
+**Schemas** use a small part of JSON Schema: objects, arrays, strings, numbers, integers, booleans, `null`, `enum`, `anyOf`, lengths and ranges. No `$ref`, and no `pattern`, because a hostile regular expression can hang the core. Authors can write Zod and generate the JSON.
+
+**No network permission.** None of the three apps needs one, and the sandbox blocks all network. It can be added later.
+
+## Entry points
+
+```ts
+interface UiEntry { mount(root: HTMLElement, sdk: Sdk): void | (() => void) }
+
+interface LogicEntry {
+  actions?: Record<string, (input: Item[], ctx: ActionContext) => Promise<ActionResult>>
+  migrations?: Record<string, Record<number, (data: Json) => Json>>  // collection, target version
+}
+
+interface Sdk {
+  records: Records
+  files: Files
+  actions: Actions
+  search: { query(text: string, options?: { limit?: number; all?: boolean }): Promise<Hit[]> }
+  route: { current(): Promise<string>; go(path: string): Promise<void>; watch(fn: (path: string) => void): Stop }
+  theme: { watch(fn: (tokens: Record<string, string>) => void): Stop }
+}
+
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
+type Stop = () => void
+interface Hit { title: string; snippet: string; app: string; route: string; score: number }
+```
+
+Callbacks stay on the app's side. The SDK client turns them into messages.
+
+`search.query` covers the app's own entries. `all: true` needs `search.all`.
+
+## Records
+
+```ts
+interface Records {
+  get<T>(collection: string, id: string): Promise<Rec<T> | undefined>
+  list<T>(collection: string, query?: Query): Promise<{ items: Rec<T>[]; next?: string }>
+  put<T>(collection: string, id: string, data: T, options?: { base?: string }): Promise<Rec<T>>
+  update<T>(collection: string, id: string, fields: Partial<T>): Promise<Rec<T>>
+  delete(collection: string, id: string, options?: { base?: string }): Promise<void>
+  batch(writes: Write[]): Promise<void>
+  versions<T>(collection: string, id: string): Promise<{ base: string; items: Rec<T>[] }>
+  watch(collection: string, fn: (changedIds: string[]) => void): Stop
+}
+
+interface Rec<T> {
+  id: string
+  data: T
+  updatedAt: number
+  base: string        // opaque. Says which state the app has seen
+  conflict: boolean   // keep-both only: other versions exist
+}
+
+interface Query {
+  index?: string; equals?: Json; from?: Json; to?: Json
+  order?: 'asc' | 'desc'; limit?: number; cursor?: string
+}
+
+type Write =
+  | { op: 'put'; collection: string; id: string; data: Json; base?: string }
+  | { op: 'update'; collection: string; id: string; fields: Record<string, Json> }
+  | { op: 'delete'; collection: string; id: string; base?: string }
+```
+
+**IDs.** Use `crypto.randomUUID()` for things a person creates. Use a natural key when two devices could create the same thing, such as `<habit>:2026-12-31`. Both devices then write the same record and it merges. Phial's merge needed special code for this case.
+
+**`base`.** If given, the write fails with `stale` when the record changed since it was read. `keep-both` collections require it for any existing record, so a second tab cannot silently replace text.
+
+**`update`** changes top-level fields. It is refused on `keep-both`.
+
+**`batch`** is all or nothing on this device, across the app's own collections. Sync does not keep that grouping: another device can briefly see part of a batch.
+
+**Counters.** Two devices adding 1 to the same number lose one of them. Store each event as a record and add them up.
+
+**`watch`** also fires for changes that arrive by sync or from another tab.
+
+## Files
+
+A file never changes. Editing one makes a new file. That makes sync, deduplication and caching simple.
+
+```ts
+interface Files {
+  create(data: Blob, info: { name: string }): Promise<FileInfo>
+  info(id: string): Promise<FileInfo | undefined>
+  read(id: string): Promise<Blob>
+  list(): Promise<FileInfo[]>
+  remove(id: string): Promise<void>
+  pick(options?: { accept?: string[]; multiple?: boolean }): Promise<FileInfo[]>
+  export(id: string): Promise<void>
+}
+
+interface FileInfo {
+  id: string; name: string; mime: string; size: number
+  createdAt: number
+  here: boolean       // false: another device has the content, this one does not yet
+}
+```
+
+**Access.** An app sees a file only if it created it, the user picked it for the app, or an action delivered it. There is no "read all files" permission. Access syncs with the file, so a record pointing to a file works on every device.
+
+**`remove`** ends this app's access and does not erase the file, since another app may use it. Files that no app can reach show up in storage settings, where the user clears them.
+
+**Storage.** Content is stored once per SHA-256. The hash is not shown to apps, because it would reveal whether the user already has a known file. For the same reason `create` never reports a duplicate.
+
+**`pick` and `export`** open the shell's dialogs, because the sandbox blocks downloads.
+
+## Actions
+
+```ts
+interface Actions {
+  send(items: Item[]): Promise<ActionResult | undefined>   // undefined: the user cancelled
+}
+
+type Item =
+  | { kind: 'text'; mime: string; text: string }
+  | { kind: 'file'; mime: string; fileId: string }
+
+interface ActionContext {
+  sdk: Sdk
+  signal: AbortSignal
+  progress(done: number, total?: number): void
+}
+
+interface ActionResult { items?: Item[]; open?: string }   // open: a route in the target app
+```
+
+- `send` shows the apps that accept every item, and the user picks one. The sender cannot name a target, so no permission is needed.
+- The shell also offers matching actions for files opened or dropped on it, and in the command palette.
+- Delivering a file gives the target access to it. A returned file gives the sender access.
+- If `open` is set, the shell goes to that route. Otherwise the user stays where they are.
+- An action is not repeated if it fails part way. It should write its records in one `batch` at the end.
+
+## Merge
+
+Every write gets a **clock**: time in milliseconds, a counter and the device ID, compared in that order. A device always moves its clock past any it has seen. Two writes never share one.
+
+| Strategy | Stored state | Merge |
+|---|---|---|
+| `latest` | clock, and data or "deleted" | Higher clock wins. A delete is a write like any other |
+| `latest-per-field` | life, deleted, and per field a value and clock | Higher life wins whole. Same life: a delete wins, else each field's higher clock wins |
+| `keep-both` | a set of versions, and per device the highest version number seen | Keep a version if both sides have it, or if the other side has not seen it |
+
+**Life** is the clock of the write that created the record. Writing to a deleted record starts a new life. The simpler design, comparing each field with the time of the delete, does not work: devices that sync in a different order can end up with different data.
+
+What users will notice:
+
+- `latest-per-field`: if one device deletes a record while another edits it, the delete wins, even if the edit was later.
+- `latest-per-field`: if two devices each create the same ID while offline, the later one wins whole. After their first sync, fields merge.
+- `keep-both`: an edit survives a delete on another device. The app gets the newest version, with `conflict: true`. Writing with the `base` from `versions()` settles it.
+- The shell lists every record in conflict and links to it, in case an app ignores the flag.
+
+**Checked by simulation:** 20,000 random runs per strategy, with four devices editing offline and syncing in random order. All three gave the same result in any order. The simpler per-field design failed in about 7% of runs. The real engine needs the same test.
+
+### Rules around the merge
+
+- **Wrong clocks.** Changes stamped more than 5 minutes ahead are held, and the user is told which device's clock is off. They apply once the time passes. Dropping them would leave devices different for good.
+- **Device ID.** A new one is made whenever storage is new, including after a restore. Reusing one would make new versions look already seen.
+- **Restore** merges by default. "Replace" wipes this device first, but a later sync brings back newer data from other devices, and the dialog says so.
+- **Deletion markers** are kept. Removing them would let a device that was away for months bring deleted records back.
+- **Apps not installed** still have their records stored, merged and passed on.
+- **Validation.** Sync input is checked against the schema when the app is installed. A record that fails is held and shown, not dropped.
+
+### Schema changes
+
+Adding an optional field needs no new version. Core keeps fields it does not know, so an old app cannot erase what a newer one wrote.
+
+A breaking change raises `version` and adds a migration.
+
+- A migration takes old data and returns new data. It must give the same output everywhere: no clock, no random values, no SDK calls.
+- It does not change a record's clock. For the same write, the higher schema version wins.
+- After a rename, the new field takes the record's highest clock. If two devices edited different fields before migrating, one edit can lose. Prefer adding fields.
+- Records from a newer version are held until this device updates the app.
+- The old records stay until the whole migration succeeds.
+- Changing `merge` counts as a breaking change.
+
+## Errors and limits
+
+Failed calls throw `SdkError` with a `code`: `denied`, `invalid`, `not-found`, `stale`, `not-here`, `quota`, `cancelled`, `unsupported` or `internal`. Messages to plugins never include core's raw error text.
+
+Starting limits, to revisit with real use:
+
+| Limit | Value |
+|---|---|
+| One record, or one text item | 1 MB. Larger content goes in a file |
+| `batch` | 1,000 writes |
+| `list` page | 1,000 records |
+| One file | 200 MB for plugins |
+| Calls in flight per app | 64, then they queue |
+| Storage per plugin | 100 MB, then the user is asked |
+
+The core cannot stop a plugin from posting a huge message. It can only reject it after it arrives.
+
+**SDK version.** New methods do not raise `sdk`. Breaking changes do, and core supports the current version and the one before.
+
+## AI (sketch only)
+
+```ts
+interface Ai {
+  ocr(fileId: string, options?: { signal?: AbortSignal }): Promise<{ pages: { markdown: string }[] }>
+  embed(texts: string[]): Promise<Float32Array[]>
+  generate(messages: { role: 'system' | 'user' | 'assistant'; text: string }[],
+    options?: { signal?: AbortSignal; onText?: (delta: string) => void }): Promise<{ text: string }>
+}
+```
+
+Apps ask for a task, not a model. The user picks the model in the shell. With an API key, the shell asks before it sends each app's data out for the first time.
+
+## Walkthrough
+
+### Notes
+
+```json
+{
+  "manifest": 1, "id": "notes", "name": "Notes", "version": "0.1.0", "sdk": 1,
+  "entry": { "ui": "ui.js", "logic": "logic.js" },
+  "collections": {
+    "notes": {
+      "version": 1, "merge": "keep-both", "indexes": ["createdAt"],
+      "schema": {
+        "type": "object", "required": ["title", "body", "createdAt"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 300 },
+          "body": { "type": "string" },
+          "createdAt": { "type": "integer" },
+          "attachments": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "search": { "title": "title", "text": ["body"], "route": "/note/{id}" }
+    },
+    "view": {
+      "version": 1, "merge": "latest", "sync": false,
+      "schema": { "type": "object", "properties": { "lastOpened": { "type": "string" } } }
+    }
+  },
+  "actions": [{ "id": "create", "title": "New note from text", "accepts": ["text/markdown", "text/plain"] }]
+}
+```
+
+Two devices edit one note offline, and both versions survive. The last opened note stays on each device.
+
+### Scan
+
+```json
+{
+  "manifest": 1, "id": "scan", "name": "Scan", "version": "0.1.0", "sdk": 1,
+  "entry": { "ui": "ui.js", "logic": "logic.js" },
+  "permissions": ["ai.ocr"],
+  "collections": {
+    "scans": {
+      "version": 1, "merge": "latest", "indexes": ["createdAt"],
+      "schema": {
+        "type": "object", "required": ["name", "sourceFile", "textFile", "createdAt"],
+        "properties": {
+          "name": { "type": "string" },
+          "sourceFile": { "type": "string" },
+          "textFile": { "type": "string" },
+          "createdAt": { "type": "integer" }
+        }
+      }
+    },
+    "pages": {
+      "version": 1, "merge": "latest", "indexes": ["scan"],
+      "schema": {
+        "type": "object", "required": ["scan", "number", "text"],
+        "properties": {
+          "scan": { "type": "string" }, "number": { "type": "integer" }, "text": { "type": "string" }
+        }
+      },
+      "search": { "title": "text", "route": "/page/{id}" }
+    }
+  },
+  "actions": [{
+    "id": "extract-text", "title": "Extract text",
+    "accepts": ["application/pdf", "image/*"], "returns": ["text/markdown"]
+  }]
+}
+```
+
+1. The user picks a PDF. `files.pick` returns its info, and `ai.ocr` returns the pages.
+2. Scan stores the text with `files.create`, then writes the scan and its pages in one `batch`.
+3. "Send to..." calls `actions.send` with the text. The shell offers Notes, and the user picks it.
+4. Notes writes the note and returns `open: "/note/<id>"`.
+
+A second device may get the records before the PDF. `here: false` lets Scan show "still on your other device".
+
+### Habit tracker
+
+```json
+{
+  "manifest": 1, "id": "habits", "name": "Habits", "version": "0.1.0", "sdk": 1,
+  "entry": { "ui": "ui.js" },
+  "collections": {
+    "habits": {
+      "version": 1, "merge": "latest-per-field",
+      "schema": {
+        "type": "object", "required": ["name", "archived"],
+        "properties": {
+          "name": { "type": "string" }, "archived": { "type": "boolean" },
+          "color": { "type": "string" }, "target": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "checks": {
+      "version": 1, "merge": "latest", "indexes": ["day"],
+      "schema": {
+        "type": "object", "required": ["habit", "day"],
+        "properties": { "habit": { "type": "string" }, "day": { "type": "string" } }
+      }
+    }
+  }
+}
+```
+
+- Renaming a habit on one device and changing its colour on another keeps both changes.
+- A yes/no check uses the ID `<habit>:<day>`, so checking on two devices gives one check.
+- A counted habit, such as glasses of water, uses a random ID per tap, so taps on two devices add up.
+- Streaks are calculated from the checks and never stored.
+
+### What the walkthrough changed
+
+- **Indexing is declared.** Notes that arrive by sync must be searchable before Notes is opened.
+- **`sync: false`** came from Notes, natural keys and the counter rule from the habit tracker, and `here` from Scan.
+- **Conflict tracking needs more than the plan said.** Storing the version an edit came from is not enough once three devices are involved. Records keep what each device has seen.
+
+## To confirm in milestone 1
+
+1. A click inside the plugin frame lets the shell open a file dialog.
+2. Entry files with pinned hashes load in the served frame.
+3. JSON Schema checks on 1,000 records are fast enough for `batch`.
+
+## Tests the real code needs
+
+- The merge simulation above, against the real engine, plus schema versions and held records.
+- The attack cases from the plugin spike, against the real bridge.
+- Each of the three apps as an internal app and as a sandboxed plugin, with the same results.

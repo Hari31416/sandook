@@ -1,6 +1,6 @@
 # Sandook: plan
 
-Status: agreed, 2026-12-31. Milestones 0a and 0b are done. Next: 0c.
+Status: agreed, 2026-12-31. Milestones 0a and 0b are done. 0c is drafted in [contracts.md](contracts.md) and awaits review.
 
 Sandook (संदूक) is a trunk where a household keeps its things.
 
@@ -48,7 +48,7 @@ It is a public portfolio project, and it is built for others to use and extend.
 | Registry | Reads manifests, loads apps, routes to them, installs and removes plugins |
 | Records | Stores the collections each app declares. Apps never open IndexedDB themselves |
 | Files | One store in OPFS, addressed by SHA-256, with metadata in records |
-| Search | One index that apps publish entries to |
+| Search | One index, built from what each manifest says is searchable |
 | Models | Download, show size, share between apps, delete |
 | AI runtime | Runs tasks (`ocr`, `embed`, `generate`) through adapters. One worker per model, one GPU job at a time by default, a separate CPU queue |
 | Actions | Apps declare what they accept, which gives "Send to..." between apps |
@@ -57,25 +57,7 @@ It is a public portfolio project, and it is built for others to use and extend.
 
 Core owns storage because sync, backup, search and permissions all need to see the data. It also gives sandboxed plugins storage, which they cannot have on their own.
 
-## App manifest (sketch)
-
-```ts
-export default defineApp({
-  id: "notes",
-  name: "Notes",
-  version: "0.1.0",
-  sdk: 1,
-  permissions: ["files.read", "ai.embed"],
-  collections: {
-    notes: { version: 1, schema: noteSchema, indexes: ["updatedAt"], merge: "keep-both" },
-    prefs: { version: 1, schema: prefsSchema, merge: "latest-per-field" },
-  },
-  actions: [{ id: "create", accepts: ["text/markdown"] }],
-  load: () => import("./app"),
-})
-```
-
-For external plugins the manifest is plain JSON: schemas become JSON Schema and `load` becomes a file path.
+The SDK itself is described in [contracts.md](contracts.md).
 
 ## Plugins
 
@@ -127,7 +109,7 @@ Each collection declares a strategy in its manifest:
 These are declared, not coded, so core can merge data for an app that is not open, or not installed on that device. Live collaborative editing (CRDT) is out of scope.
 
 - Each record has a UUID, a schema version, a deletion marker, and a hybrid logical clock with a device ID. The clock orders changes even when device clocks disagree slightly.
-- `keep-both` needs to know whether two edits were concurrent, so those records also keep the version they were edited from.
+- `keep-both` needs to know whether two edits were concurrent, so those records also keep what each device has seen.
 - A device keeps and passes on records for apps it does not have.
 - Records from a newer schema are held until the app is updated.
 - Derived data, such as search entries and embeddings, is rebuilt and not synced.
