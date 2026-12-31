@@ -1,10 +1,11 @@
 // Whole-app operations: clear, move, export, wipe and counts.
 import { Changed } from './changes.js';
 import { appHeld, appRows, rowKey, type Context } from './context.js';
-import { byteLength } from './json.js';
+import { byteLength, canonical } from './json.js';
 import { joinStates, kindOf } from './merge/merge.js';
-import type { RecordState } from './merge/state.js';
+import type { RecordState, State } from './merge/state.js';
 import { view } from './merge/view.js';
+import { TOP } from './records/db.js';
 import { makeRow, rowStates } from './records/rows.js';
 
 export async function clearApp(context: Context, app: string): Promise<void> {
@@ -15,7 +16,7 @@ export async function clearApp(context: Context, app: string): Promise<void> {
     await appHeld(context, app).each((row) => marks.add(app, row.collection));
     await appRows(context, app).delete();
     await appHeld(context, app).delete();
-    await db.meta.delete(`app:${app}`);
+    await db.meta.bulkDelete([`app:${app}`, `limit:${app}`]);
     return marks.list();
   });
   context.changes.emit(changed);
@@ -106,4 +107,49 @@ export async function usage(context: Context): Promise<RecordUsage[]> {
     });
   });
   return [...apps.values()];
+}
+
+export async function appBytes(context: Context, app: string): Promise<number> {
+  const { db } = context;
+  // Read from the index alone, so no record is loaded.
+  const keys = await db.records.where('[app+bytes]').between([app], [app, TOP]).keys();
+  let bytes = keys.reduce((sum: number, key) => sum + Number((key as unknown[])[1]), 0);
+  await appHeld(context, app).each((row) => {
+    bytes += byteLength(JSON.stringify(row.state));
+  });
+  return bytes;
+}
+
+export async function editStates(
+  context: Context,
+  app: string,
+  collection: string,
+  edit: (state: State) => State,
+): Promise<void> {
+  const { db } = context;
+  const changed = await db.transaction('rw', db.records, db.held, async () => {
+    const marks = new Changed();
+    await appRows(context, app).modify((row, ref) => {
+      if (row.collection !== collection) return;
+      const state = edit(row.state);
+      const others = row.others?.map(edit);
+      if (canonical([state, others]) === canonical([row.state, row.others])) return;
+      const indexes = row.keys.map((key) => key[2]).filter((field) => field !== '');
+      ref.value = makeRow({
+        ...row,
+        state,
+        others,
+        indexes,
+        rev: context.newId(),
+        checked: row.checked,
+        unchecked: row.unchecked !== undefined,
+      });
+      marks.add(app, collection, row.id);
+    });
+    await appHeld(context, app).modify((row) => {
+      if (row.collection === collection) row.state = edit(row.state);
+    });
+    return marks.list();
+  });
+  context.changes.emit(changed);
 }

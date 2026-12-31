@@ -22,7 +22,13 @@ export function boundRecords(context: Context, app: string): Records {
   const write = <T>(writes: unknown) =>
     guard(async () => {
       const current = registration();
-      const results = await runWrites(context, app, current, checkWrites(current, writes));
+      const checked = checkWrites(current, writes);
+      const adding = checked.reduce((sum, { change }) => {
+        if (change.op === 'delete') return sum;
+        return sum + JSON.stringify(change.op === 'put' ? change.data : change.fields).length;
+      }, 0);
+      if (adding > 0) await context.beforeGrow?.(app, adding);
+      const results = await runWrites(context, app, current, checked);
       return results as (Rec<T> | undefined)[];
     });
   const writeOne = async <T>(one: unknown): Promise<Rec<T>> => {

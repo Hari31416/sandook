@@ -33,7 +33,8 @@ describe('volume', () => {
       // One extra row says whether there is a next page.
       expect(read).toBeLessThanOrEqual(items.length + 1);
     }
-  });
+    // Writing 10,000 records takes a while on a busy machine, and time is not what this checks.
+  }, 30_000);
 
   it('reports the time to validate and write 1,000 records', async () => {
     const store = await openStore();

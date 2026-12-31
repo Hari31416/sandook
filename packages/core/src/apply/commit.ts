@@ -23,6 +23,8 @@ export interface AppOutcome {
 export interface Outcome {
   apps: AppOutcome[];
   changed: Changed;
+  /** Each record merged into, before and after. */
+  rows: { before: Row | undefined; after: Row | undefined }[];
   /** The highest clock merged, for the device clock to move past. */
   clock: string | undefined;
 }
@@ -30,15 +32,19 @@ export interface Outcome {
 const keyOf = (item: { app: string; collection: string; id: string }) =>
   JSON.stringify(rowKey(item));
 
-/** Call inside a transaction on `records` and `held`. With `dryRun`, nothing is written. */
+/**
+ * Call inside a transaction on `records` and `held`. With `dryRun`, nothing is written, and
+ * `fromEmpty` then merges as if nothing were stored.
+ */
 export async function commit(
   context: Context,
   prepared: Prepared[],
   dryRun: boolean,
+  fromEmpty = false,
 ): Promise<Outcome> {
   const { db } = context;
   const merging = prepared.filter((item) => !item.held);
-  const stored = await db.records.bulkGet(merging.map(rowKey));
+  const stored = fromEmpty ? [] : await db.records.bulkGet(merging.map(rowKey));
   const rows = new Map<string, { before: Row | undefined; after: Row | undefined }>();
   merging.forEach((item, index) => {
     rows.set(keyOf(item), { before: stored[index], after: stored[index] });
@@ -120,5 +126,5 @@ export async function commit(
     await db.held.put({ app, collection, id, state, reason, ...(seq !== undefined && { seq }) });
   }
 
-  return { apps: [...apps.values()], changed, clock };
+  return { apps: [...apps.values()], changed, rows: [...rows.values()], clock };
 }

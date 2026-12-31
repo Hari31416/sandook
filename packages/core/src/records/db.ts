@@ -60,11 +60,25 @@ export type CoreDb = Dexie & {
 export function openDb(name: string): CoreDb {
   const db = new Dexie(name) as CoreDb;
   db.version(1).stores({
-    records: '[app+collection+id], *keys, unchecked, conflict',
+    records: '[app+collection+id], *keys, unchecked, conflict, [app+bytes]',
     held: '++seq, [app+collection+id]',
     meta: 'key',
   });
   return db;
+}
+
+/**
+ * Resolves once every earlier commit is on disk. Chrome by default commits to the system's cache,
+ * which a power cut can lose, and a strict transaction flushes the whole log.
+ */
+export function flush(db: CoreDb): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const options = { durability: 'strict' } as const;
+    const transaction = db.backendDB().transaction('meta', 'readwrite', options);
+    transaction.objectStore('meta').put({ key: 'flushed', value: '' } satisfies MetaRow);
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error);
+  });
 }
 
 /** Above any string or number in an IndexedDB key, so `[...prefix, TOP]` ends a key range. */

@@ -1,16 +1,17 @@
 // The internal entry point for records. `createCore` and the other parts of core build on it.
-import type { Hit, Records } from '@sandook/sdk';
+import { SdkError, type Hit, type Records } from '@sandook/sdk';
 import { applyStates, type ApplyOptions, type ApplyResult } from './apply/apply.js';
 import { retryHeld } from './apply/retry.js';
 import { Changes, type Change } from './changes.js';
 import type { Context, Registration } from './context.js';
+import { CORE_APP, coreRegistration, isCoreKey } from './core-data.js';
 import type { Conflict, HeldRecord } from './core.js';
 import { ensureDevice } from './device.js';
 import { guard } from './errors.js';
 import * as lists from './lists.js';
 import * as maintenance from './maintenance.js';
-import type { RecordState } from './merge/state.js';
-import { openDb, type CoreDb } from './records/db.js';
+import type { RecordState, State } from './merge/state.js';
+import { flush, openDb, type CoreDb } from './records/db.js';
 import { boundRecords } from './records/records.js';
 import { register, settle } from './register.js';
 
@@ -39,12 +40,25 @@ export interface RecordStore {
   /** The app's records stay, and are still merged and passed on. */
   unregister(app: string): void;
   records(app: string): Records;
+  /** Core's own records, such as the file list. Never hand these to an app. */
+  coreRecords: Records;
+  /** The installed apps. */
+  installed(): { app: string; name: string }[];
+  /** Bytes of one app's stored states. */
+  appBytes(app: string): Promise<number>;
+  /** Asked before an app's data grows. Rejects to refuse. */
+  setGrowthCheck(check: (app: string, bytes: number) => Promise<void>): void;
+  checkGrowth(app: string, bytes: number): Promise<void>;
+  /** Rewrites the stored states of one collection, including held ones, on this device only. */
+  editStates(app: string, collection: string, edit: (state: State) => State): Promise<void>;
   apply(states: RecordState[], options?: ApplyOptions): Promise<ApplyResult>;
   retryHeld(): Promise<void>;
   exportStates(app?: string): Promise<RecordState[]>;
   clearApp(app: string): Promise<void>;
   moveApp(from: string, to: string): Promise<void>;
   wipe(): Promise<void>;
+  /** Waits until everything committed so far would survive a power cut. */
+  flush(): Promise<void>;
   usage(): Promise<maintenance.RecordUsage[]>;
   conflicts(): Promise<Conflict[]>;
   held(): Promise<HeldRecord[]>;
@@ -61,6 +75,11 @@ export async function createRecordStore({
   const db = openDb(name);
   const context: Context = { db, now, newId, apps: new Map(), changes: new Changes(name) };
   await guard(() => ensureDevice(db, newId));
+  await guard(() => register(context, CORE_APP, coreRegistration));
+  const appKey = (app: string) => {
+    if (isCoreKey(app)) throw new SdkError('invalid', 'this key is reserved');
+    return app;
+  };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
@@ -97,11 +116,21 @@ export async function createRecordStore({
     deviceId: () => guard(() => ensureDevice(db, newId)),
     register: (app, registration) =>
       guard(async () => {
-        await register(context, app, registration);
+        await register(context, appKey(app), registration);
         await schedule();
       }),
-    unregister: (app) => void context.apps.delete(app),
-    records: (app) => boundRecords(context, app),
+    unregister: (app) => void context.apps.delete(appKey(app)),
+    records: (app) => boundRecords(context, appKey(app)),
+    coreRecords: boundRecords(context, CORE_APP),
+    installed: () =>
+      [...context.apps]
+        .filter(([app]) => !isCoreKey(app))
+        .map(([app, { name }]) => ({ app, name })),
+    appBytes: (app) => guard(() => maintenance.appBytes(context, app)),
+    setGrowthCheck: (check) => void (context.beforeGrow = check),
+    checkGrowth: async (app, bytes) => context.beforeGrow?.(app, bytes),
+    editStates: (app, collection, edit) =>
+      guard(() => maintenance.editStates(context, app, collection, edit)),
     apply: (states, options) =>
       guard(async () => {
         const result = await applyStates(context, states, options);
@@ -110,10 +139,12 @@ export async function createRecordStore({
       }),
     retryHeld: retry,
     exportStates: (app) => guard(() => maintenance.exportStates(context, app)),
-    clearApp: (app) => guard(() => maintenance.clearApp(context, app)),
-    moveApp: (from, to) => guard(() => maintenance.moveApp(context, from, to)),
+    clearApp: (app) => guard(() => maintenance.clearApp(context, appKey(app))),
+    moveApp: (from, to) => guard(() => maintenance.moveApp(context, appKey(from), appKey(to))),
     wipe: () => guard(() => maintenance.wipe(context)),
-    usage: () => guard(() => maintenance.usage(context)),
+    flush: () => guard(() => flush(db)),
+    usage: () =>
+      guard(async () => (await maintenance.usage(context)).filter(({ app }) => !isCoreKey(app))),
     conflicts: () => guard(() => lists.conflicts(context)),
     held: () => guard(() => lists.held(context)),
     search: (text, options) => guard(() => lists.search(context, text, options)),

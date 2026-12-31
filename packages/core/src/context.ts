@@ -19,6 +19,8 @@ export interface Context {
   apps: Map<string, Registration>;
   now(): number;
   newId(): string;
+  /** Refuses a plugin's write past its storage limit. */
+  beforeGrow?: (app: string, bytes: number) => Promise<void>;
 }
 
 export function appRows({ db }: Context, app: string) {
