@@ -33,6 +33,7 @@ export function createFakeCore(
     topics.forEach((topic) => watchers.forEach((fn) => fn(topic)));
   const store: FakeStore = {
     records: sample.records,
+    deleted: new Map(),
     files: sample.files,
     content: new Map(),
     changed: (topic) => changed(topic, 'storage'),
@@ -61,6 +62,9 @@ export function createFakeCore(
 
   function deleteData(key: AppKey) {
     store.records.splice(0, Infinity, ...store.records.filter((r) => r.app !== key));
+    for (const id of store.deleted.keys()) {
+      if ((JSON.parse(id) as string[])[0] === key) store.deleted.delete(id);
+    }
     for (const file of store.files) file.apps = file.apps.filter((owner) => owner !== key);
   }
 

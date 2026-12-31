@@ -1,4 +1,5 @@
 import type { Json, Manifest } from '@sandook/sdk';
+import type { BothState } from '../merge/state.js';
 import type { AppInfo, Conflict, HeldRecord, StoredFile } from '../core.js';
 
 export interface SampleRecord {
@@ -7,6 +8,8 @@ export interface SampleRecord {
   id: string;
   data: Record<string, Json>;
   updatedAt: number;
+  /** Set once a `keep-both` record is written. `data` and `updatedAt` show its newest version. */
+  both?: BothState;
 }
 
 const DAY = 86_400_000;

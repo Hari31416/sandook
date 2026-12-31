@@ -107,7 +107,8 @@ Callbacks stay on the app's side. The SDK client turns them into messages.
 interface Records {
   get<T>(collection: string, id: string): Promise<Rec<T> | undefined>
   list<T>(collection: string, query?: Query): Promise<{ items: Rec<T>[]; next?: string }>
-  put<T>(collection: string, id: string, data: T, options?: { base?: string }): Promise<Rec<T>>
+  put<T>(collection: string, id: string, data: T,
+    options?: { base?: string; stale?: 'fail' | 'keep-both' }): Promise<Rec<T>>
   update<T>(collection: string, id: string, fields: Partial<T>): Promise<Rec<T>>
   delete(collection: string, id: string, options?: { base?: string }): Promise<void>
   batch(writes: Write[]): Promise<void>
@@ -129,7 +130,7 @@ interface Query {
 }
 
 type Write =
-  | { op: 'put'; collection: string; id: string; data: Json; base?: string }
+  | { op: 'put'; collection: string; id: string; data: Json; base?: string; stale?: 'fail' | 'keep-both' }
   | { op: 'update'; collection: string; id: string; fields: Record<string, Json> }
   | { op: 'delete'; collection: string; id: string; base?: string }
 ```
@@ -139,6 +140,10 @@ type Write =
 **`base`.** If given, the write fails with `stale` when the record changed since it was read. `keep-both` collections require it for any existing record, so a second tab cannot silently replace text.
 
 The `base` from `get` covers only the version it returned. The one from `versions` covers them all.
+
+**`stale: 'keep-both'`** is for text a person is typing, in a `keep-both` collection. A put whose `base` is out of date is then stored beside the versions it has not seen, and replaces only those its `base` covers. So two tabs behave like two devices: both edits are kept, and the record is in conflict until someone settles it. If the record was deleted meanwhile, the edit survives. Without the option the put fails with `stale`, and other collections refuse the option.
+
+The next save must use the `base` the last one returned, so saves of one record run one at a time. A save started earlier has not seen the one before it, and adds a version. `batch` returns no `base`, so typed text is saved with `put`.
 
 **`update`** changes top-level fields. It is refused on `keep-both`.
 

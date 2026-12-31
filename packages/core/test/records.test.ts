@@ -1,6 +1,7 @@
 // One test per rule in the "Records" section of docs/contracts.md.
 import { describe, expect, it, vi } from 'vitest';
-import { APP, data, openStore } from './helpers.js';
+import type { RecordStore } from '../src/store.js';
+import { APP, data, NOW, openStore, send } from './helpers.js';
 
 const setup = async () => {
   const store = await openStore();
@@ -294,3 +295,64 @@ describe('two tabs', () => {
 function collectionOf() {
   return { version: 1, merge: 'latest' as const, schema: { type: 'object' } };
 }
+
+describe('a stale put kept beside the others', () => {
+  const save = (store: RecordStore, title: string, base?: string) =>
+    store.records(APP).put('both', '1', data(title), { stale: 'keep-both', ...(base && { base }) });
+  const titles = async (store: RecordStore) =>
+    (await store.records(APP).versions<{ title: string }>('both', '1')).items
+      .map((item) => item.data.title)
+      .sort();
+
+  it('travels to another device as two versions of one, and settles there', async () => {
+    const name = crypto.randomUUID();
+    const one = await openStore({ name });
+    const two = await openStore({ name });
+    const other = await openStore();
+    const read = await save(one, 'start');
+    await send(one, other);
+    await save(one, 'tab one', read.base);
+    await save(two, 'tab two', read.base);
+    await send(two, other);
+    expect(await titles(other)).toEqual(['tab one', 'tab two']);
+
+    const all = await other.records(APP).versions('both', '1');
+    await other.records(APP).put('both', '1', data('settled'), { base: all.base });
+    await send(other, one);
+    expect(await titles(one)).toEqual(['settled']);
+  });
+
+  it('stores a put without a base beside what is there', async () => {
+    const store = await openStore();
+    await save(store, 'first');
+    await save(store, 'second');
+    expect(await titles(store)).toEqual(['first', 'second']);
+  });
+
+  it('returns what it wrote, even when another version has a later clock', async () => {
+    const time = { now: NOW };
+    const ahead = await openStore({ time: { now: NOW + 60_000 } });
+    const store = await openStore({ time });
+    await save(ahead, 'from a fast clock');
+    await send(ahead, store);
+    const written = await save(store, 'mine');
+    expect(written).toMatchObject({ data: { title: 'mine' }, conflict: true });
+    const next = await save(store, 'mine again', written.base);
+    expect(next.data).toEqual(data('mine again'));
+    expect(await titles(store)).toEqual(['from a fast clock', 'mine again']);
+  });
+
+  it('takes unknown fields from the version it covered, not from the other one', async () => {
+    const store = await openStore();
+    const read = await save(store, 'start');
+    const records = store.records(APP);
+    const extra = (value: string) => ({ ...data(value), extra: value });
+    const one = await records.put('both', '1', extra('one'), { base: read.base });
+    await records.put('both', '1', extra('two'), { base: read.base, stale: 'keep-both' });
+    const next = await records.put('both', '1', data('one again'), {
+      base: one.base,
+      stale: 'keep-both',
+    });
+    expect(next.data).toEqual({ ...data('one again'), extra: 'one' });
+  });
+});

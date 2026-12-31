@@ -30,6 +30,8 @@ export interface CheckedWrite {
   id: string;
   change: Change;
   base: string | undefined;
+  /** A stale put is stored beside what it has not seen, instead of failing. */
+  keepStale: boolean;
 }
 
 export function checkWrites(registration: Registration, writes: unknown): CheckedWrite[] {
@@ -38,8 +40,9 @@ export function checkWrites(registration: Registration, writes: unknown): Checke
     throw new SdkError('invalid', `a batch holds at most ${MAX_BATCH} writes`);
   }
   return writes.map((write: unknown): CheckedWrite => {
-    const { op, collection, id, data, fields, base } = (write ?? {}) as Record<string, unknown>;
-    collectionSpec(registration, collection);
+    const given = (write ?? {}) as Record<string, unknown>;
+    const { op, collection, id, data, fields, base, stale } = given;
+    const spec = collectionSpec(registration, collection);
     if (base !== undefined && typeof base !== 'string') {
       throw new SdkError('invalid', 'base must be the text a read returned');
     }
@@ -48,6 +51,13 @@ export function checkWrites(registration: Registration, writes: unknown): Checke
     else if (op === 'update') change = { op, fields: recordData(fields) };
     else if (op === 'delete') change = { op };
     else throw new SdkError('invalid', 'unknown write');
-    return { collection: collection as string, id: recordId(id), change, base };
+    if (stale !== undefined && (op !== 'put' || (stale !== 'fail' && stale !== 'keep-both'))) {
+      throw new SdkError('invalid', 'stale is "fail" or "keep-both", on a put');
+    }
+    const keepStale = stale === 'keep-both';
+    if (keepStale && spec.merge !== 'keep-both') {
+      throw new SdkError('invalid', 'only a keep-both collection can keep a stale put');
+    }
+    return { collection: collection as string, id: recordId(id), change, base, keepStale };
   });
 }

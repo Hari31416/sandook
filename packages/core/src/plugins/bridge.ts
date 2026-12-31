@@ -53,7 +53,7 @@ function methodsFor(sdk: Sdk, granted: ReadonlySet<Permission>): Map<string, Met
       'records.put',
       method(4, ([c, i, d, o]) => {
         const [collection, id] = [check.text(c), check.text(i)];
-        const [data, options] = [check.data(d), check.writeOptions(o)];
+        const [data, options] = [check.data(d), check.putOptions(o)];
         return () => records.put(collection, id, data, options);
       }),
     ],

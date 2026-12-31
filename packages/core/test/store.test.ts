@@ -82,16 +82,27 @@ async function converge(seed: number) {
   const r = random(seed);
   const time = { now: 1_000_000_000 };
   const devices: RecordStore[] = [];
-  for (let i = 0; i < 4; i++) devices.push(await openStore({ time, register: i < 3 }));
+  // Each device with the app has three tabs, each with its own memory of what it last read.
+  const tabs: { store: RecordStore; bases: Map<string, string> }[][] = [];
+  for (let i = 0; i < 4; i++) {
+    const name = crypto.randomUUID();
+    const register = i < 3;
+    devices.push(await openStore({ name, time, register }));
+    if (!register) continue;
+    const others = [await openStore({ name, time }), await openStore({ name, time })];
+    tabs.push([devices[i] as RecordStore, ...others].map((store) => ({ store, bases: new Map() })));
+  }
+  let kept = 0;
 
-  for (let step = 0; step < 25; step++) {
+  for (let step = 0; step < 60; step++) {
     time.now += r.below(1000);
-    const device = r.pick(devices.slice(0, 3));
+    const at = r.below(3);
     if (r.next() < 0.3) {
-      await send(device, r.pick(devices));
+      await send(devices[at] as RecordStore, r.pick(devices));
       continue;
     }
-    const records = device.records(APP);
+    const tab = r.pick(tabs[at] ?? []);
+    const records = tab.store.records(APP);
     const name = r.pick(['plain', 'fields', 'both']);
     const id = r.pick(['x', 'y']);
     const found = await records.get(name, id);
@@ -101,10 +112,19 @@ async function converge(seed: number) {
       string,
       Json
     >);
-    if (r.next() < 0.25) await records.delete(name, id, options);
+    const remembered = tab.bases.get(id);
+    if (name === 'both' && remembered !== undefined && r.next() < 0.7) {
+      // Typing on: the base this tab holds may be long out of date.
+      const saved = await records.put(name, id, value, { base: remembered, stale: 'keep-both' });
+      tab.bases.set(id, saved.base);
+      if (saved.conflict) kept++;
+    } else if (r.next() < 0.25) await records.delete(name, id, options);
     else if (found && name === 'fields' && r.next() < 0.5) {
       await records.update(name, id, { body: `u${step}` });
-    } else await records.put(name, id, value, options);
+    } else {
+      const saved = await records.put(name, id, value, options);
+      if (name === 'both') tab.bases.set(id, saved.base);
+    }
   }
   for (let round = 0; round < 2; round++) {
     for (const to of devices) for (const from of devices) await send(from, to);
@@ -113,15 +133,20 @@ async function converge(seed: number) {
     devices.map(async (device) => (await device.exportStates()).map(canonical).sort().join('\n')),
   );
   devices.forEach((device) => device.close());
-  return results;
+  tabs.flat().forEach(({ store }) => store.close());
+  return { results, kept };
 }
 
 describe('convergence through the store', () => {
   it('leaves every device with the same states', async () => {
-    for (let seed = 1; seed <= 12; seed++) {
-      const [first, ...rest] = await converge(seed);
+    let conflicts = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const { results, kept } = await converge(seed);
+      const [first, ...rest] = results;
+      conflicts += kept;
       expect(first).not.toBe('');
       for (const other of rest) expect(other, `seed ${seed}`).toBe(first);
     }
+    expect(conflicts).toBeGreaterThan(20);
   });
 });

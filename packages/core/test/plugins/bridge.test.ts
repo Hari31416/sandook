@@ -102,6 +102,29 @@ describe('client over the bridge', () => {
     }
   });
 
+  it('carries the stale option, and the long base of a record with many versions', async () => {
+    const remote = client(await fakeSdk());
+    const read = await remote.records.put('drafts', 'd', { title: 'start' });
+    const save = (title: string) =>
+      remote.records.put('drafts', 'd', { title }, { base: read.base, stale: 'keep-both' });
+    // Each save from the same old base adds one.
+    for (let i = 0; i < 300; i++) await save(`version ${i}`);
+    const all = await remote.records.versions('drafts', 'd');
+    expect(all.items).toHaveLength(300);
+    expect(all.base.length).toBeGreaterThan(1024);
+    await remote.records.batch([
+      { op: 'put', collection: 'drafts', id: 'd', data: { title: 'done' }, base: all.base },
+    ]);
+    expect((await remote.records.get('drafts', 'd'))?.conflict).toBe(false);
+
+    await expect(
+      remote.records.put('drafts', 'd', { title: 'x' }, { stale: 'merge' as never }),
+    ).rejects.toMatchObject(rejected('invalid'));
+    await expect(
+      remote.records.delete('drafts', 'd', { stale: 'keep-both' } as never),
+    ).rejects.toMatchObject(rejected('invalid'));
+  });
+
   it('delivers watches until they are stopped', async () => {
     const direct = await fakeSdk();
     const remote = client(direct);

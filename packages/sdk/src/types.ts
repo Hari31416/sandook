@@ -86,9 +86,10 @@ export interface Records {
   /**
    * With `base`, fails with `stale` when the record changed since it was read. `keep-both`
    * collections require it for any existing record. Use `crypto.randomUUID()` for new things, or
-   * a natural key when two devices could create the same one.
+   * a natural key when two devices could create the same one. The returned `base` covers what
+   * was just written.
    */
-  put<T>(collection: string, id: string, data: T, options?: { base?: string }): Promise<Rec<T>>;
+  put<T>(collection: string, id: string, data: T, options?: PutOptions): Promise<Rec<T>>;
   /** Changes top-level fields. Refused on `keep-both`. */
   update<T>(collection: string, id: string, fields: Partial<T>): Promise<Rec<T>>;
   delete(collection: string, id: string, options?: { base?: string }): Promise<void>;
@@ -101,6 +102,15 @@ export interface Records {
   versions<T>(collection: string, id: string): Promise<{ base: string; items: Rec<T>[] }>;
   /** Also fires for changes from sync or another tab. */
   watch(collection: string, fn: (changedIds: string[]) => void): Stop;
+}
+
+export interface PutOptions {
+  base?: string;
+  /**
+   * `keep-both` only, for text a person is typing. A put whose `base` is out of date is stored
+   * beside the versions it has not seen, replacing only those `base` covers, instead of failing.
+   */
+  stale?: 'fail' | 'keep-both';
 }
 
 export interface Rec<T> {
@@ -124,7 +134,7 @@ export interface Query {
 }
 
 export type Write =
-  | { op: 'put'; collection: string; id: string; data: Json; base?: string }
+  | ({ op: 'put'; collection: string; id: string; data: Json } & PutOptions)
   | { op: 'update'; collection: string; id: string; fields: Record<string, Json> }
   | { op: 'delete'; collection: string; id: string; base?: string };
 

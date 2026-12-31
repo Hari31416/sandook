@@ -8,13 +8,14 @@ import { migrateStates } from '../src/apply/migrate-state.js';
 import { clockTime, latestClock, MAX_AHEAD_MS, nextClock } from '../src/clock.js';
 import type { Registration } from '../src/context.js';
 import { canonical, type JsonObject } from '../src/json.js';
-import { joinStates, mergeStates } from '../src/merge/merge.js';
-import { maxClock, type State } from '../src/merge/state.js';
+import { dot, joinStates, mergeStates } from '../src/merge/merge.js';
+import { maxClock, type State, type Version } from '../src/merge/state.js';
 import { liveVersions, view } from '../src/merge/view.js';
 import { writeState } from '../src/merge/write.js';
 import { random } from './helpers.js';
 
 const DEVICES = 4;
+const TABS = 3;
 const RELAYS = 2;
 const LATEST = 3;
 const strategies: MergeStrategy[] = ['latest', 'latest-per-field', 'keep-both'];
@@ -50,6 +51,8 @@ interface Device {
   clock: string | undefined;
   skew: number;
   seq: number;
+  /** For each tab, the versions its base covers. It goes stale as others save and sync. */
+  tabs: (ReadonlySet<string> | undefined)[];
 }
 
 type Join = (...states: State[]) => State[];
@@ -59,6 +62,10 @@ interface Result {
   held: { newer: number; ahead: number };
   /** Times a device without the app held states of two versions at once. */
   apart: number;
+  /** Saves from a tab that had not seen every version. */
+  staleSaves: number;
+  /** Times one state held two versions from one device. */
+  twins: number;
 }
 
 /** `join` is how a device without the app combines states. */
@@ -77,7 +84,13 @@ async function run(from: MergeStrategy, to: MergeStrategy, seed: number, join: J
     // One device's clock is far ahead, so its changes are held for a while.
     skew: index === 3 ? 3 * MAX_AHEAD_MS : 0,
     seq: 0,
+    tabs: Array.from({ length: TABS }, () => undefined),
   }));
+  // Every `keep-both` version written, and every one a write replaced.
+  const written = new Set<string>();
+  const replaced = new Set<string>();
+  let staleSaves = 0;
+  let twins = 0;
   const relayed: State[][] = [];
   const held = { newer: 0, ahead: 0 };
   let apart = 0;
@@ -124,6 +137,13 @@ async function run(from: MergeStrategy, to: MergeStrategy, seed: number, join: J
     const names = version === 1 ? ['a', 'b', 'c'] : ['name', 'b'];
     const kind = r.next();
     const [current] = device.states;
+    // A tab keeps what it last wrote, or reads again: what `get` shows, or every version.
+    const tab = r.below(TABS);
+    const versions = current?.merge === 'keep-both' ? current.versions : [];
+    const reading = r.next();
+    if (reading < 0.15) device.tabs[tab] = new Set(liveVersions(versions).slice(0, 1).map(dot));
+    else if (reading < 0.3) device.tabs[tab] = new Set(versions.map(dot));
+    const covers = device.tabs[tab];
     const change =
       kind < 0.2
         ? { op: 'delete' as const }
@@ -142,11 +162,20 @@ async function run(from: MergeStrategy, to: MergeStrategy, seed: number, join: J
       clock: device.clock,
       device: `device-${index}`,
       n: device.seq + 1,
-      sawAll: r.next() < 0.6,
+      // A tab that has read nothing replaces nothing.
+      covers: covers ?? new Set(),
     });
     if (next) {
       device.seq++;
       device.states = [next];
+      if (next.merge !== 'keep-both') return;
+      const name = dot({ device: `device-${index}`, n: device.seq } as Version);
+      written.add(name);
+      const gone = versions.map(dot).filter((each) => covers?.has(each));
+      gone.forEach((each) => replaced.add(each));
+      if (gone.length < versions.length) staleSaves++;
+      device.tabs[tab] = new Set([name]);
+      if (new Set(next.versions.map((each) => each.device)).size < next.versions.length) twins++;
     }
   };
 
@@ -162,7 +191,7 @@ async function run(from: MergeStrategy, to: MergeStrategy, seed: number, join: J
     }
   }
 
-  const result = (failure?: string): Result => ({ failure, held, apart });
+  const result = (failure?: string): Result => ({ failure, held, apart, staleSaves, twins });
   // The merge laws, over what the devices without the app actually held.
   const same = (x: State[], y: State[]) => canonical(x) === canonical(y);
   if (relayed.length) {
@@ -194,6 +223,13 @@ async function run(from: MergeStrategy, to: MergeStrategy, seed: number, join: J
   });
   if (new Set(visible).size > 1) return result('converge');
   if (visible.some((text) => /"[ac]":/.test(text))) return result('unmigrated field visible');
+  // Where the strategy never changes, exactly the versions nothing replaced are left.
+  if (from === 'keep-both' && to === 'keep-both') {
+    const left = installed[0]?.states[0];
+    const names = left?.merge === 'keep-both' ? left.versions.map(dot).sort() : [];
+    const expected = [...written].filter((name) => !replaced.has(name)).sort();
+    if (canonical(names) !== canonical(expected)) return result('lost or revived a version');
+  }
   return result();
 }
 
@@ -219,6 +255,20 @@ describe('merge simulation', () => {
 
   // The first engine merged across versions on devices without the app, and labelled the result
   // with the newer one.
+  it('keep-both with several tabs per device loses no edit', async () => {
+    let staleSaves = 0;
+    let twins = 0;
+    for (let seed = 1; seed <= runs; seed++) {
+      const result = await run('keep-both', 'keep-both', seed);
+      expect(result.failure, `seed ${seed}`).toBeUndefined();
+      staleSaves += result.staleSaves;
+      twins += result.twins;
+    }
+    // Saves really did go stale, and states really held two versions of one device.
+    expect(staleSaves).toBeGreaterThan(runs);
+    expect(twins).toBeGreaterThan(runs);
+  });
+
   it('detects what merging across versions breaks', async () => {
     const across: Join = (...states) => {
       const merged = states.reduce<State | undefined>((a, b) => {

@@ -1,5 +1,5 @@
 /** What `Core` promises, asked of the real core and of the fake the UI is tested with. */
-import { SdkError } from '@sandook/sdk';
+import { SdkError, type Sdk } from '@sandook/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import type { Core, CoreTopic, ShellHooks } from '../src/core.js';
 import { createFakeCore, fakeShellHooks, FAKE_PASSPHRASE } from '../src/testing/index.js';
@@ -77,6 +77,82 @@ describe.each(cores)('%s', (_name, make) => {
     );
     await sdk.records.put('drafts', 'a', { title: 'two' }, { base: first.base });
     expect((await sdk.records.get('drafts', 'a'))?.data).toEqual({ title: 'two' });
+  });
+
+  describe('a stale put kept beside the others', () => {
+    const texts = async (sdk: Sdk) =>
+      (await sdk.records.versions<{ title: string }>('drafts', 'a')).items
+        .map((item) => item.data.title)
+        .sort();
+    /** Two tabs that both read the first text. */
+    const tabs = async () => {
+      const { core } = await open();
+      const sdk = await core.apps.sdk('journal');
+      const read = await sdk.records.put('drafts', 'a', { title: 'start' });
+      const save = (title: string, base: string) =>
+        sdk.records.put('drafts', 'a', { title }, { base, stale: 'keep-both' });
+      return { sdk, read, save };
+    };
+
+    it('keeps both, and two tabs that keep saving stay at two', async () => {
+      const { sdk, read, save } = await tabs();
+      let one = await save('one 0', read.base);
+      expect(one.conflict).toBe(false);
+      await expect(
+        sdk.records.put('drafts', 'a', { title: 'x' }, { base: read.base }),
+      ).rejects.toMatchObject(code('stale'));
+      let two = await save('two 0', read.base);
+      expect(two).toMatchObject({ data: { title: 'two 0' }, conflict: true });
+      for (let round = 1; round <= 3; round++) {
+        one = await save(`one ${round}`, one.base);
+        expect(one.data).toEqual({ title: `one ${round}` });
+        two = await save(`two ${round}`, two.base);
+        expect(await texts(sdk)).toEqual([`one ${round}`, `two ${round}`]);
+      }
+    });
+
+    it('adds the edit when what it covered was settled or deleted', async () => {
+      const { sdk, read, save } = await tabs();
+      const all = await sdk.records.versions('drafts', 'a');
+      await sdk.records.put('drafts', 'a', { title: 'settled' }, { base: all.base });
+      await save('late', read.base);
+      expect(await texts(sdk)).toEqual(['late', 'settled']);
+
+      const both = await sdk.records.versions('drafts', 'a');
+      await sdk.records.delete('drafts', 'a', { base: both.base });
+      expect(await sdk.records.get('drafts', 'a')).toBeUndefined();
+      const after = await save('after the delete', read.base);
+      expect(after).toMatchObject({ data: { title: 'after the delete' }, conflict: true });
+      expect(await texts(sdk)).toEqual(['after the delete']);
+    });
+
+    it('settles with the base from versions, and works in a batch', async () => {
+      const { sdk, read, save } = await tabs();
+      await save('one', read.base);
+      await sdk.records.batch([
+        {
+          op: 'put',
+          collection: 'drafts',
+          id: 'a',
+          data: { title: 'two' },
+          base: read.base,
+          stale: 'keep-both',
+        },
+      ]);
+      const all = await sdk.records.versions('drafts', 'a');
+      const settled = await sdk.records.put('drafts', 'a', { title: 'done' }, { base: all.base });
+      expect(settled.conflict).toBe(false);
+      expect(await texts(sdk)).toEqual(['done']);
+    });
+
+    it('is refused on other collections', async () => {
+      const { core } = await open();
+      const sdk = await core.apps.sdk('journal');
+      await expect(
+        sdk.records.put('entries', 'a', { title: 'a' }, { stale: 'keep-both' }),
+      ).rejects.toMatchObject(code('invalid'));
+      await sdk.records.put('entries', 'a', { title: 'a' }, { stale: 'fail' });
+    });
   });
 
   it('keeps search to the app unless it has the permission', async () => {

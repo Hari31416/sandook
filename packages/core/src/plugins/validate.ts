@@ -1,5 +1,12 @@
 // Checks for values that come from plugin code. Everything here fails with `invalid`.
-import { SdkError, type ActionResult, type Item, type Query, type Write } from '@sandook/sdk';
+import {
+  SdkError,
+  type ActionResult,
+  type Item,
+  type PutOptions,
+  type Query,
+  type Write,
+} from '@sandook/sdk';
 
 /** "1 MB" for one record or one text item. Core applies the exact rule; this never refuses less. */
 const MAX_VALUE_BYTES = 1024 * 1024;
@@ -81,10 +88,28 @@ function record(value: unknown): Record<string, never> {
   return value as Record<string, never>;
 }
 
+/** A `keep-both` base names every version it covers, so it can be long. */
+const base = (value: unknown) => text(value, 64 * 1024);
+
+function stale(value: unknown): 'fail' | 'keep-both' {
+  if (value !== 'fail' && value !== 'keep-both') return invalid('Unknown "stale" option.');
+  return value;
+}
+
 export function writeOptions(value: unknown): { base?: string } | undefined {
   return optional(value, (given) => {
-    const { base } = shape(given, ['base']);
-    return defined({ base: optional(base, text) }) as { base?: string };
+    const options = shape(given, ['base']);
+    return defined({ base: optional(options.base, base) }) as { base?: string };
+  });
+}
+
+export function putOptions(value: unknown): PutOptions | undefined {
+  return optional(value, (given) => {
+    const options = shape(given, ['base', 'stale']);
+    return defined({
+      base: optional(options.base, base),
+      stale: optional(options.stale, stale),
+    }) as PutOptions;
   });
 }
 
@@ -116,15 +141,19 @@ export function writes(value: unknown): Write[] {
     return invalid('A batch holds at most 1,000 writes.');
   }
   return value.map((given): Write => {
-    const { op } = shape(given, ['op', 'collection', 'id', 'data', 'fields', 'base']);
-    const extra = op === 'put' ? ['data', 'base'] : op === 'update' ? ['fields'] : ['base'];
+    const { op } = shape(given, ['op', 'collection', 'id', 'data', 'fields', 'base', 'stale']);
+    const extra =
+      op === 'put' ? ['data', 'base', 'stale'] : op === 'update' ? ['fields'] : ['base'];
     const write = shape(given, ['op', 'collection', 'id', ...extra]);
     const collection = text(write.collection);
     const id = text(write.id);
-    const base = defined({ base: optional(write.base, text) }) as { base?: string };
-    if (op === 'put') return { op, collection, id, data: record(write.data), ...base };
+    const read = defined({ base: optional(write.base, base) }) as { base?: string };
+    if (op === 'put') {
+      const options = defined({ stale: optional(write.stale, stale) }) as PutOptions;
+      return { op, collection, id, data: record(write.data), ...read, ...options };
+    }
     if (op === 'update') return { op, collection, id, fields: record(write.fields) };
-    if (op === 'delete') return { op, collection, id, ...base };
+    if (op === 'delete') return { op, collection, id, ...read };
     return invalid('Unknown write.');
   });
 }

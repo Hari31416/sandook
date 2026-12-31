@@ -14,8 +14,8 @@ const appRegistry = 'apps/shell/src/internal-apps.ts';
 
 /** @param {string} file */
 function locate(file) {
-  const [group, name] = path.relative(root, file).split(path.sep);
-  return { group, name };
+  const [group, name, folder] = path.relative(root, file).split(path.sep);
+  return { group, name, folder };
 }
 
 /** @param {{ group?: string | undefined, name?: string | undefined }} from */
@@ -58,6 +58,8 @@ function refusal(file, specifier, lazy) {
   }
   if (from.group !== 'apps' && from.group !== 'plugins') return undefined;
   if (allowedForApp(from).includes(target.name)) return undefined;
+  // Tests run an app against the in-memory core, not a copy of it.
+  if (specifier === `${scope}core/testing` && locate(file).folder === 'test') return undefined;
 
   const registering =
     path.relative(root, file).split(path.sep).join('/') === appRegistry && target.group === 'apps';

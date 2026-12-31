@@ -1,37 +1,49 @@
 // Every local write goes through `runWrites`: one transaction, so a batch is all or nothing.
 import { SdkError, type Collection, type Rec } from '@sandook/sdk';
 import { Changed } from '../changes.js';
-import { nextClock } from '../clock.js';
+import { clockTime, nextClock } from '../clock.js';
 import { rowKey, type Context, type Registration } from '../context.js';
 import { readDevice, saveDevice } from '../device.js';
 import { byteLength, own } from '../json.js';
 import { MAX_RECORD_BYTES } from '../limits.js';
-import type { State } from '../merge/state.js';
-import { view } from '../merge/view.js';
+import type { BothState, State, Version } from '../merge/state.js';
+import { liveVersions, view, type LiveVersion } from '../merge/view.js';
 import { writeState } from '../merge/write.js';
 import { checkSchema } from '../schema-check.js';
+import { makeBase, readBase } from './base.js';
 import type { Row } from './db.js';
 import { collectionSpec, type CheckedWrite } from './input.js';
 import { makeRow } from './rows.js';
-
-/** `base` is the row's revision, plus "*" from `versions()`, which shows every version. */
-export const ALL_VERSIONS = '*';
 
 /** A state of another version or strategy waits for registration to fold it. */
 export const readable = (state: State, spec: Collection): boolean =>
   state.schema === spec.version && state.merge === spec.merge;
 
-export function toRec<T>(id: string, state: State, base: string): Rec<T> | undefined {
+/** The record as `get` returns it: for keep-both, its base covers only the version shown. */
+export function toRec<T>(id: string, state: State, rev: string): Rec<T> | undefined {
   const shown = view(state);
+  const covered =
+    state.merge === 'keep-both' ? liveVersions(state.versions).slice(0, 1) : undefined;
   return (
     shown && {
       id,
       data: shown.data as T,
       updatedAt: shown.updatedAt,
-      base,
+      base: makeBase(rev, covered),
       conflict: shown.conflict,
     }
   );
+}
+
+/** What a put returns. Another version may have a later clock, so this is not always `get`. */
+function written(id: string, state: BothState, rev: string, version: LiveVersion): Rec<unknown> {
+  return {
+    id,
+    data: version.data,
+    updatedAt: clockTime(version.clock),
+    base: makeBase(rev, [version]),
+    conflict: state.versions.length > 1,
+  };
 }
 
 interface Slot {
@@ -82,12 +94,16 @@ export async function runWrites(
       const current = slot.state;
       const exists = current !== undefined && view(current) !== undefined;
 
-      const { base, change } = write;
-      if (base !== undefined) {
-        const rev = base.endsWith(ALL_VERSIONS) ? base.slice(0, -1) : base;
-        if (!exists || rev !== slot.rev) throw new SdkError('stale', 'the record has changed');
-      } else if (spec.merge === 'keep-both' && exists && change.op !== 'update') {
-        throw new SdkError('stale', 'this record needs the "base" from reading it');
+      const { base, change, keepStale } = write;
+      const read = base === undefined ? undefined : readBase(base, spec.merge);
+      const stale = read
+        ? !exists || read.rev !== slot.rev
+        : spec.merge === 'keep-both' && exists && change.op !== 'update';
+      if (stale && !keepStale) {
+        throw new SdkError(
+          'stale',
+          read ? 'the record has changed' : 'this record needs the "base" from reading it',
+        );
       }
 
       device.clock = nextClock(device.clock, context.now(), device.device);
@@ -101,12 +117,17 @@ export async function runWrites(
         clock: device.clock,
         device: device.device,
         n,
-        sawAll: base === undefined || base.endsWith(ALL_VERSIONS),
+        // Without a base, a stale put has read nothing, so it replaces nothing.
+        covers: read?.covers ?? (stale ? new Set() : undefined),
       });
 
+      let added: Version | undefined;
       if (next) {
-        if (next.merge === 'keep-both') device.seq = n;
-        const data = change.op === 'delete' ? undefined : view(next)?.data;
+        if (next.merge === 'keep-both') {
+          device.seq = n;
+          added = next.versions.find((each) => each.device === device.device && each.n === n);
+        }
+        const data = change.op === 'delete' ? undefined : (added ?? view(next))?.data;
         if (data) {
           const problems = checkSchema(spec.schema, data);
           if (problems.length) throw new SdkError('invalid', problems.join('; '));
@@ -117,6 +138,9 @@ export async function runWrites(
         slot.state = next;
         slot.rev = context.newId();
         slot.changed = true;
+      }
+      if (change.op === 'put' && next?.merge === 'keep-both') {
+        return written(slot.id, next, slot.rev, added as LiveVersion);
       }
       return slot.state && toRec(slot.id, slot.state, slot.rev);
     });

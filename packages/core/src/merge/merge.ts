@@ -52,7 +52,8 @@ function mergeFields(a: FieldsState, b: FieldsState): FieldsState {
   return { merge, schema, life, deleted: false, fields: Object.fromEntries(fields) };
 }
 
-const dot = (version: Version) => `${version.n} ${version.device}`;
+/** What names a version. */
+export const dot = (version: Version) => `${version.n} ${version.device}`;
 
 /** Keep a version if both sides have it, or if the other side has not seen it. */
 function mergeBoth(a: BothState, b: BothState): BothState {

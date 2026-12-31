@@ -1,8 +1,8 @@
 // A local write, as a pure step from one state to the next.
 import { SdkError, type Json, type JsonSchema, type MergeStrategy } from '@sandook/sdk';
 import { canonical, isJsonObject, own, type JsonObject } from '../json.js';
-import { sortVersions } from './merge.js';
-import type { FieldsState, FieldState, State, Version } from './state.js';
+import { dot, sortVersions } from './merge.js';
+import type { FieldsState, FieldState, State } from './state.js';
 import { fieldData, liveVersions, view } from './view.js';
 
 export type Change =
@@ -16,8 +16,8 @@ export interface WriteContext {
   device: string;
   /** keep-both: the number for the new version, higher than any this device has used. */
   n: number;
-  /** keep-both: the writer saw every version, not only the one `get` returns. */
-  sawAll: boolean;
+  /** keep-both: the versions this write replaces, by `dot`. Undefined: every one. */
+  covers: ReadonlySet<string> | undefined;
 }
 
 /** The new state, or undefined when the write changes nothing. */
@@ -37,7 +37,8 @@ export function writeState(
 
   let data: JsonObject | null = null;
   if (change.op === 'put') {
-    data = shown ? keepUnknown(context.schema, shown.data, change.data) : change.data;
+    const read = shown && (coveredData(current, context.covers) ?? shown.data);
+    data = read ? keepUnknown(context.schema, read, change.data) : change.data;
   } else if (change.op === 'update' && shown) {
     data = { ...shown.data, ...change.fields };
   }
@@ -52,6 +53,12 @@ export function writeState(
   }
   const touched = change.op === 'update' ? Object.keys(change.fields) : undefined;
   return writeFields(live, data, touched, context);
+}
+
+/** keep-both: the newest version the writer had read, whose unknown fields it must not erase. */
+function coveredData(current: State | undefined, covers: ReadonlySet<string> | undefined) {
+  if (current?.merge !== 'keep-both' || !covers) return undefined;
+  return liveVersions(current.versions.filter((version) => covers.has(dot(version))))[0]?.data;
 }
 
 /** Only fields that change take the new clock, so writes to other fields survive a merge. */
@@ -86,13 +93,12 @@ function writeFields(
 function writeBoth(
   current: State | undefined,
   data: JsonObject | null,
-  { version: schema, clock, device, n, sawAll }: WriteContext,
+  { version: schema, clock, device, n, covers }: WriteContext,
 ): State {
   const state = current?.merge === 'keep-both' ? current : undefined;
   const versions = state?.versions ?? [];
-  const [shown] = liveVersions(versions);
-  // A writer who saw one version replaces only that one. Deleting everything seen settles it.
-  const kept: Version[] = shown && !sawAll ? versions.filter((version) => version !== shown) : [];
+  // What the writer had not read stays beside the new version.
+  const kept = covers ? versions.filter((version) => !covers.has(dot(version))) : [];
   return {
     merge: 'keep-both',
     schema,
