@@ -26,26 +26,21 @@ export function AttachmentsBar({
       aria-label="Attachments"
       className="flex flex-col gap-2 border-t border-border bg-card px-4 py-3 sm:px-6"
     >
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Attachments
-      </h2>
+      <h2 className="font-semibold text-foreground">Attachments</h2>
       {error ? (
         <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       ) : null}
       {attachmentIds.length > 0 ? (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col">
           {attachmentIds.map((id) => {
             const entry = entries.get(id);
             const name = entry?.name ?? 'Attachment';
             const isImage = entry ? isImageMime(entry.mime) : false;
 
             return (
-              <li
-                key={id}
-                className="flex items-center justify-between gap-3 rounded-md border border-border bg-background/70 px-3.5 py-2.5"
-              >
+              <li key={id} className="flex items-center justify-between gap-3 py-1.5">
                 <div className="flex min-w-0 items-center gap-3">
                   {entry && isImage && entry.here && entry.url ? (
                     <img
@@ -60,8 +55,8 @@ export function AttachmentsBar({
                     />
                   )}
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{name}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="truncate font-medium text-foreground">{name}</p>
+                    <p className="text-sm text-muted-foreground">
                       {!entry
                         ? 'Loading...'
                         : entry.missing

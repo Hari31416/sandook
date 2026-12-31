@@ -49,15 +49,14 @@ export function NotesList({
   return (
     <div
       className={cn(
-        'flex min-h-0 flex-col border-border bg-card/70 md:w-72 md:shrink-0 md:border-r lg:w-80',
+        'flex min-h-0 flex-col border-border md:w-72 md:shrink-0 md:border-r lg:w-80',
         className,
       )}
     >
-      <div className="flex flex-col gap-3 border-b border-border/80 p-3.5">
+      <div className="flex flex-col gap-3 px-4 pb-3 pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-extrabold tracking-tight text-foreground">Notes</h1>
+          <h1 className="font-display text-3xl text-foreground">Notes</h1>
           <Button
-            size="sm"
             onClick={onNewNote}
             aria-keyshortcuts="Control+Alt+N Meta+Alt+N"
             title="New note (Ctrl/Cmd+Alt+N)"
@@ -98,7 +97,7 @@ export function NotesList({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
         {error ? (
           <p role="alert" className="p-3 text-sm font-medium text-destructive">
             {error}
@@ -119,24 +118,20 @@ export function NotesList({
                       aria-current={selected ? 'true' : undefined}
                       onClick={() => onSelectNote(item.id)}
                       className={cn(
-                        'flex w-full flex-col gap-0.5 rounded-md border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow] cursor-pointer [@media(pointer:coarse)]:min-h-11',
-                        selected
-                          ? 'border-primary/35 bg-primary-soft/80 text-foreground shadow-[var(--sandook-shadow-xs)]'
-                          : 'border-transparent hover:bg-secondary/75',
+                        'flex w-full flex-col gap-0.5 rounded-md px-3 py-2.5 text-left transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11',
+                        selected ? 'bg-primary-soft' : 'hover:bg-secondary',
                       )}
                     >
-                      <span className="truncate text-sm font-bold text-foreground">
+                      <span className="truncate font-semibold text-foreground">
                         {item.title || 'Untitled'}
                       </span>
                       {item.snippet ? (
-                        <span className="line-clamp-2 text-xs text-muted-foreground">
+                        <span className="line-clamp-2 text-sm leading-snug text-muted-foreground">
                           {item.snippet}
                         </span>
                       ) : null}
                       {item.conflict ? (
-                        <span className="mt-0.5 w-fit rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning">
-                          Conflict
-                        </span>
+                        <span className="text-sm font-medium text-warning">Conflict</span>
                       ) : null}
                     </button>
                   </li>
@@ -151,9 +146,9 @@ export function NotesList({
             Loading notes...
           </p>
         ) : notes.length === 0 ? (
-          <div className="flex flex-col gap-1 p-4 text-center">
-            <p className="text-sm font-medium text-muted-foreground">No notes yet.</p>
-            <p className="text-xs text-muted-foreground/80">
+          <div className="flex flex-col gap-1 px-3 py-2">
+            <p className="font-medium text-foreground">No notes yet.</p>
+            <p className="text-sm text-muted-foreground">
               Start a fresh page with the button above.
             </p>
           </div>
@@ -171,22 +166,18 @@ export function NotesList({
                       aria-current={selected ? 'true' : undefined}
                       onClick={() => onSelectNote(note.id)}
                       className={cn(
-                        'flex w-full flex-col gap-0.5 rounded-md border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow] cursor-pointer [@media(pointer:coarse)]:min-h-11',
-                        selected
-                          ? 'border-primary/35 bg-primary-soft/80 text-foreground shadow-[var(--sandook-shadow-xs)]'
-                          : 'border-transparent hover:bg-secondary/75',
+                        'flex w-full flex-col gap-0.5 rounded-md px-3 py-2.5 text-left transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11',
+                        selected ? 'bg-primary-soft' : 'hover:bg-secondary',
                       )}
                     >
-                      <span className="truncate text-sm font-bold text-foreground">{title}</span>
+                      <span className="truncate font-semibold text-foreground">{title}</span>
                       {excerpt ? (
-                        <span className="line-clamp-2 text-xs text-muted-foreground">
+                        <span className="line-clamp-2 text-sm leading-snug text-muted-foreground">
                           {excerpt}
                         </span>
                       ) : null}
                       {note.conflict ? (
-                        <span className="mt-0.5 w-fit rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning">
-                          Conflict
-                        </span>
+                        <span className="text-sm font-medium text-warning">Conflict</span>
                       ) : null}
                     </button>
                   </li>

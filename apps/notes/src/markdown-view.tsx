@@ -411,7 +411,7 @@ export function MarkdownView({
   }
   return (
     <MarkdownErrorBoundary source={source}>
-      <div className="min-w-0 break-words text-[15px] leading-relaxed [&>*:first-child]:mt-0">
+      <div className="min-w-0 break-words text-lg leading-[1.65] [&>*:first-child]:mt-0">
         {renderBlocks(parsed.tokens, { attachments }, 0)}
       </div>
     </MarkdownErrorBoundary>

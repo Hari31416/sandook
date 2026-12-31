@@ -897,7 +897,8 @@ export function NotesApp({ sdk, saver: providedSaver }: { sdk: Sdk; saver?: Note
   };
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col bg-background text-foreground md:flex-row">
+    // Clipped, because browser extensions put floating elements beside the editor.
+    <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-background text-foreground md:flex-row">
       <NotesList
         notes={list.notes}
         searchItems={list.searchItems}
@@ -975,10 +976,10 @@ export function NotesApp({ sdk, saver: providedSaver }: { sdk: Sdk; saver?: Note
       ) : (
         <div className="hidden min-h-0 flex-1 items-center justify-center bg-background p-8 md:flex">
           <div className="flex max-w-sm flex-col items-start gap-3">
-            <h2 className="text-lg font-semibold text-foreground">
+            <h2 className="font-display text-3xl text-foreground">
               {list.notes.length === 0 ? 'Write your first note' : 'Select a note'}
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-lg text-muted-foreground">
               {list.notes.length === 0
                 ? 'Notes stay on this device and support Markdown and attached files.'
                 : 'Choose a note from the list or start a new one.'}
