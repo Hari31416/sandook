@@ -15,6 +15,7 @@ import { download, pluginUrl, sha256, type Downloaded, type Fetch } from './down
 import { allowAttribute, openFrame } from './frame-host.js';
 import { createLimiter, type Limiter } from './limiter.js';
 import { runAction, runMigration, type Running } from './logic-runner.js';
+import { spareFrame } from './spare-frame.js';
 import type { InstalledPlugin, PluginFileName, PluginStore } from './store.js';
 
 const OFFER_LIFETIME_MS = 10 * 60_000;
@@ -71,6 +72,7 @@ export function createPlugins(options: PluginsOptions): Plugins {
   const fetcher: Fetch = options.fetch ?? ((url, init) => fetch(url, init));
   const now = options.now ?? Date.now;
   const contained = options.contained ?? containmentCheck({ frameUrl });
+  const spare = spareFrame(frameUrl);
   const offers = new Map<string, Offer>();
   const running = new Map<AppKey, Set<Stop>>();
   const limiters = new Map<AppKey, Limiter>();
@@ -261,6 +263,18 @@ export function createPlugins(options: PluginsOptions): Plugins {
     }
   }
 
+  async function screen(
+    parent: HTMLElement,
+    allow: string,
+    shown: { title: string; onReload: Stop },
+  ) {
+    // What a frame may use is fixed when it loads, and the spare was given nothing.
+    const ready = allow ? undefined : await spare.take();
+    if (ready?.moveTo(parent, shown)) return ready;
+    ready?.remove();
+    return openFrame({ url: frameUrl, parent, allow, verify: true, ...shown });
+  }
+
   return {
     plugins: api,
 
@@ -276,14 +290,8 @@ export function createPlugins(options: PluginsOptions): Plugins {
       };
       const untrack = track(key, stop);
       try {
-        const frame = await openFrame({
-          url: frameUrl,
-          parent: container,
-          allow,
-          verify: true,
-          title: manifest.name,
-          onReload: stop,
-        });
+        const frame = await screen(container, allow, { title: manifest.name, onReload: stop });
+        spare.prepare();
         const channel = new MessageChannel();
         const bridge = createBridge({
           sdk,
@@ -308,6 +316,10 @@ export function createPlugins(options: PluginsOptions): Plugins {
       const plugins = await store.list();
       if (plugins.length === 0) return [];
       const supported = await contained();
+      const screens = plugins.some(
+        ({ manifest }) => manifest.entry.ui && !allowAttribute(manifest.frame),
+      );
+      if (supported && screens) spare.prepare();
       return Promise.all(
         plugins.map(async ({ key, manifest }): Promise<AppInfo> => {
           const icon = manifest.icon && (await store.files(key))?.icon;

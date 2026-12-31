@@ -17,6 +17,8 @@ export interface SandboxedFrame {
   /** Waits for the next message from this frame of the given type. */
   next(type: string, timeoutMs?: number): Promise<Record<string, unknown>>;
   post(message: unknown, transfer?: Transferable[]): void;
+  /** Shows the frame in another element without loading it again. False if that cannot be done. */
+  moveTo(parent: Element, options: { title: string; onReload: () => void }): boolean;
   remove(): void;
 }
 
@@ -40,6 +42,7 @@ export async function openFrame(options: {
   element.hidden = options.hidden ?? false;
   element.style.cssText = 'border:0;width:100%;height:100%';
 
+  let { onReload } = options;
   const frame: SandboxedFrame = {
     element,
     next(type, timeoutMs = FRAME_TIMEOUT_MS) {
@@ -69,12 +72,24 @@ export async function openFrame(options: {
     },
     // An opaque origin cannot be named, hence "*".
     post: (message, transfer = []) => element.contentWindow?.postMessage(message, '*', transfer),
+    moveTo(parent, moved) {
+      try {
+        parent.moveBefore(element, null);
+      } catch {
+        // The new place is not in the page any more, say.
+        return false;
+      }
+      element.title = moved.title;
+      element.hidden = false;
+      onReload = moved.onReload;
+      return true;
+    },
     remove: () => element.remove(),
   };
 
   let loads = 0;
   element.addEventListener('load', () => {
-    if (++loads > 1) options.onReload?.();
+    if (++loads > 1) onReload?.();
   });
   element.src = options.url;
   const ready = frame.next('sandook:ready', options.timeoutMs);

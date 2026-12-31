@@ -69,6 +69,8 @@ beforeAll(async () => {
       if (final) {
         const url = author.publish(pluginFor(item, target));
         const key = await page.evaluate((u) => window.harness.install(u), url);
+        // Screens start in the frame kept ready. The offline suite covers a frame opened on demand.
+        if (item.where === 'ui') await page.evaluate(() => window.harness.spare().then(() => {}));
         await setOff(page, item, key);
       } else {
         const key = `https://control.invalid/${item.id}`;

@@ -128,6 +128,14 @@ const harness = {
     return outcome(plugins.mount(key, container).then((stop) => void stops.set(id, stop)));
   },
 
+  /** Waits for the frame that is kept ready for the next plugin. */
+  async spare() {
+    await plugins.list();
+    const find = () => document.querySelector('iframe[hidden][src*="/sandook-frame"]');
+    while (!find()) await new Promise((resolve) => setTimeout(resolve, 10));
+    return find() as HTMLIFrameElement;
+  },
+
   unmount: (id: string) => stops.get(id)?.(),
 
   remove: (key: string) => plugins.plugins.remove(key, { deleteData: true }),

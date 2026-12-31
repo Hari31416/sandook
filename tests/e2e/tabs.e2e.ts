@@ -53,6 +53,6 @@ it('shows in one tab what changes in the other', async () => {
   await installed(one).getByRole('button', { name: 'Remove' }).click();
   await one.getByRole('button', { name: 'Remove and delete data' }).click();
   await shown(two.getByRole('heading', { name: 'App not found' }));
-  expect(await two.locator('iframe').count()).toBe(0);
+  expect(await two.locator('iframe:not([hidden])').count()).toBe(0);
   expect(chrome.errors).toEqual([]);
 });

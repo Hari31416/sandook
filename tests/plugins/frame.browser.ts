@@ -256,7 +256,7 @@ describe.concurrent('in the frame', () => {
       inits: 1,
     });
     // Either way the second load ends the mount.
-    expect(await page.locator('iframe').count()).toBe(0);
+    expect(await page.locator('iframe:not([hidden])').count()).toBe(0);
     await page.close();
     own.close();
   });
@@ -283,10 +283,68 @@ describe.concurrent('in the frame', () => {
     await page.close();
   });
 
+  it('starts in the frame kept ready, which is then replaced by a new one', async () => {
+    const page = await hostPage(browser.context, app);
+    const url = ui(`return 1;`);
+    const asking = ui(`return 1;`, { frame: { clipboardWrite: true } });
+    const seen = await page.evaluate(
+      async ([plainUrl, askingUrl]) => {
+        const { harness } = window;
+        const plain = await harness.install(plainUrl as string);
+        const special = await harness.install(askingUrl as string);
+        const first = await harness.spare();
+        await harness.mount(special);
+        const leftForOthers = first.isConnected && first.hidden;
+        await harness.mount(plain, 'one');
+        const used = document.querySelector('#one iframe') === first && !first.hidden;
+        const second = await harness.spare();
+        await harness.mount(plain, 'two');
+        const usedNext = document.querySelector('#two iframe') === second;
+        return { leftForOthers, used, usedNext, fresh: first !== second, title: first.title };
+      },
+      [url, asking],
+    );
+    expect(seen).toEqual({
+      leftForOthers: true,
+      used: true,
+      usedNext: true,
+      fresh: true,
+      title: 'Guest',
+    });
+    await page.close();
+  });
+
+  it('opens a frame as usual when the one kept ready loaded something else or is gone', async () => {
+    const page = await hostPage(browser.context, app);
+    const url = ui(`return 1;`);
+    const seen = await page.evaluate(async (u) => {
+      const { harness } = window;
+      const key = await harness.install(u);
+      const reloaded = await harness.spare();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const loaded = new Promise((resolve) => reloaded.addEventListener('load', resolve));
+      reloaded.src = reloaded.src.replace(/$/, '?again');
+      await loaded;
+      await harness.mount(key, 'one');
+      const removed = await harness.spare();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      removed.remove();
+      await harness.mount(key, 'two');
+      const inside = (id: string) => document.querySelector(`#${id} iframe`);
+      return [
+        reloaded.isConnected,
+        Boolean(inside('one')) && inside('one') !== reloaded,
+        Boolean(inside('two')) && inside('two') !== removed,
+      ];
+    }, url);
+    expect(seen).toEqual([false, true, true]);
+    await page.close();
+  });
+
   it('is removed, with its frame, when the plugin is', async () => {
     const { page, key } = await run(ui(`return 1;`));
     await page.evaluate((k) => window.harness.remove(k), key);
-    expect(await page.locator('iframe').count()).toBe(0);
+    expect(await page.locator('iframe:not([hidden])').count()).toBe(0);
     await page.close();
   });
 });
