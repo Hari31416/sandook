@@ -1,6 +1,6 @@
 # Sandook: plan
 
-Status: agreed, 2026-12-31. Next: milestones 0a and 0b.
+Status: agreed, 2026-12-31. Milestones 0a and 0b are done. Next: 0c.
 
 Sandook (संदूक) is a trunk where a household keeps its things.
 
@@ -50,7 +50,7 @@ It is a public portfolio project, and it is built for others to use and extend.
 | Files | One store in OPFS, addressed by SHA-256, with metadata in records |
 | Search | One index that apps publish entries to |
 | Models | Download, show size, share between apps, delete |
-| AI runtime | Runs tasks (`ocr`, `embed`, `generate`) through adapters, one GPU job at a time |
+| AI runtime | Runs tasks (`ocr`, `embed`, `generate`) through adapters. One worker per model, one GPU job at a time by default, a separate CPU queue |
 | Actions | Apps declare what they accept, which gives "Send to..." between apps |
 | Sync | Merges records and moves files between devices |
 | Backup | Encrypted export and restore. Same format as file sync |
@@ -89,7 +89,18 @@ For external plugins the manifest is plain JSON: schemas become JSON Schema and 
 - A plugin author gets an npm SDK, a starter template, and a dev mode that loads from localhost.
 - No marketplace. A plain list of known plugins in the repo is enough at first.
 
-CSP `connect-src 'none'` alone does not stop a plugin from sending data out. Navigating the frame and WebRTC are other routes. Installing plugins from strangers stays behind a developer setting until this has had a threat review.
+The sandbox spike settled these points:
+
+- **Frame.** A served `frame.html` with its own headers, not `srcdoc`. It needs a strict CSP and `Connection-Allowlist: ()`. The host page also sets `frame-src`.
+- **Why both headers.** With CSP alone, data still leaked through frame navigation, download links, preconnect, dns-prefetch and WebRTC. Adding the allowlist header blocked every route tested.
+- **Browser floor.** That header needs Chrome or Edge 152. Other browsers ignore it silently, so the shell must test for it before running an untrusted plugin.
+- **Logic runs in a worker, UI in the frame.** A looping worker dies when its frame is removed. A loop on the frame's thread keeps a core busy and blocks other plugins until the tab closes.
+- **Second origin.** Serve frames for untrusted plugins from a separate site, so one that hangs does not block the rest.
+- **AI goes through the host.** Workers inside the sandbox have no WebGPU.
+- **Host calls for downloads.** The sandbox blocks them, so the SDK has `files.export`.
+- **API shape.** Bulk calls for records, Blob or File for file data. Limit calls in flight and storage, not message rate.
+
+Not tested yet: speculation rules, Edge, and a deployed host. Installing plugins from strangers stays behind a developer setting until those are checked.
 
 ## Sync
 
@@ -144,11 +155,23 @@ Order: file, WebRTC, QR, relay.
 - Web Locks stop two tabs from migrating or writing the same data together.
 - Import and sync input is untrusted. Validate against the schema, cap sizes and preview changes before applying a file.
 
+## AI runtime
+
+From the OCR and LLM spike, on an M4 Pro with 24 GB:
+
+- Unload a model by terminating its worker. Disposing it frees only part of the memory.
+- Unload when idle. Indra OCR and LFM2.5-230M together held 2 to 3 GB, and reloading from cache takes about 2 s and 0.35 s.
+- GPU and CPU jobs get separate queues. Running OCR on the CPU beside the LLM on the GPU cut total time by 40%.
+- Track what each model costs in memory, and unload before loading when the budget is short.
+- Check the Indra weights licence before making it a default. It bars uses that compete with Datalab's API.
+
+Not tested yet: an 8 GB machine and long-run leaks. Both belong in milestone 3.
+
 ## Stack
 
 pnpm workspace, TypeScript (strict), React, Vite, Tailwind, shadcn, Dexie (inside core), Zod, Vitest, Playwright. Trystero for WebRTC pairing.
 
-Multi-threaded WASM needs COOP and COEP headers. GitHub Pages cannot set them. Cloudflare can.
+The host must allow custom headers per path: COOP and COEP for multi-threaded WASM, CSP and `Connection-Allowlist` for the plugin frame. GitHub Pages cannot set them. Cloudflare can.
 
 ```text
 apps/shell          the host app
@@ -176,4 +199,4 @@ docs/
 | 5 | SDK docs, starter template, public release | Someone else builds a plugin from the docs alone |
 | 6 | QR and relay | Changes reach a device that was offline when they were made |
 
-Spike code is thrown away.
+Spike code stays on the `spikes` branch and is not merged.
