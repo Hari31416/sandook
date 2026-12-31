@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-medium leading-tight whitespace-nowrap',
+  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-tight whitespace-nowrap tracking-[0.01em]',
   {
     variants: {
       variant: {
@@ -11,7 +11,7 @@ const badgeVariants = cva(
         warning: 'border-warning/30 bg-warning-soft text-warning',
         danger: 'border-destructive/30 bg-destructive-soft text-destructive',
         success: 'border-success/30 bg-success-soft text-success',
-        accent: 'border-primary/30 bg-primary-soft text-primary',
+        accent: 'border-primary/25 bg-primary-soft text-primary',
       },
     },
     defaultVariants: {

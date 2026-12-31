@@ -174,7 +174,7 @@ export function Tooltip({
               role="tooltip"
               style={{ top: position.top, left: position.left }}
               className={cn(
-                'pointer-events-none fixed z-50 whitespace-nowrap rounded-sm border border-enamel-muted/35 bg-enamel-seam px-2 py-1 text-xs font-medium text-enamel-foreground',
+                'pointer-events-none fixed z-50 whitespace-nowrap rounded-sm bg-foreground px-2.5 py-1 text-xs font-semibold text-background shadow-[var(--sandook-shadow-md)]',
                 className,
               )}
             >

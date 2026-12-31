@@ -3,100 +3,124 @@
 
 :root {
   color-scheme: light;
-  --sandook-bg: #f3f5f5;
-  --sandook-surface: #ffffff;
-  --sandook-surface-sunken: #e7ebeb;
-  --sandook-border: #ccd3d4;
-  --sandook-border-strong: #9aa5a7;
-  --sandook-text: #13191a;
-  --sandook-text-muted: #4b5759;
-  --sandook-accent: #0f4c54;
-  --sandook-accent-hover: #0a3a41;
-  --sandook-accent-soft: #dfecee;
+  --sandook-bg: #faf5ec;
+  --sandook-surface: #fffdf8;
+  --sandook-surface-sunken: #f1e9dc;
+  --sandook-border: #e5dac8;
+  --sandook-border-strong: #ccbca4;
+  --sandook-text: #241b15;
+  --sandook-text-muted: #695a4c;
+  --sandook-accent: #c84624;
+  --sandook-accent-hover: #b03a1b;
+  --sandook-accent-soft: #fceae3;
   --sandook-accent-fg: #ffffff;
-  --sandook-enamel: #0f4c54;
-  --sandook-enamel-seam: #09353b;
-  --sandook-enamel-hover: #175c65;
-  --sandook-enamel-active: #1f6b75;
-  --sandook-enamel-fg: #f4f7f7;
-  --sandook-enamel-muted: #bdd3d6;
-  --sandook-danger: #a82424;
-  --sandook-danger-hover: #8a1d1d;
-  --sandook-danger-soft: #f6e6e6;
+  --sandook-accent-warm: #e89f1c;
+  --sandook-enamel: #f2e9dc;
+  --sandook-enamel-seam: #e3d6c2;
+  --sandook-enamel-hover: #e8dcc9;
+  --sandook-enamel-active: #fffdf8;
+  --sandook-enamel-fg: #241b15;
+  --sandook-enamel-muted: #6b5b4c;
+  --sandook-danger: #b82525;
+  --sandook-danger-hover: #991d1d;
+  --sandook-danger-soft: #fce8e8;
   --sandook-danger-fg: #ffffff;
-  --sandook-success: #1b5c48;
-  --sandook-success-soft: #e2efea;
-  --sandook-warning: #854d0e;
-  --sandook-warning-soft: #f6eee0;
-  --sandook-focus: #0f4c54;
-  --sandook-overlay: rgb(12 20 22 / 0.45);
-  --sandook-radius: 3px;
+  --sandook-success: #1d6b4c;
+  --sandook-success-soft: #e3f3ec;
+  --sandook-warning: #9a5b08;
+  --sandook-warning-soft: #fef2d8;
+  --sandook-focus: #c84624;
+  --sandook-overlay: rgb(36 24 15 / 0.38);
+  --sandook-shadow-xs: 0 1px 2px rgb(48 31 15 / 0.05);
+  --sandook-shadow-sm: 0 2px 6px -1px rgb(48 31 15 / 0.06), 0 1px 2px -1px rgb(48 31 15 / 0.04);
+  --sandook-shadow-md: 0 8px 22px -6px rgb(48 31 15 / 0.1), 0 2px 6px -2px rgb(48 31 15 / 0.05);
+  --sandook-shadow-lg: 0 22px 48px -12px rgb(36 22 10 / 0.2), 0 8px 18px -6px rgb(36 22 10 / 0.08);
+  --sandook-canvas-dot: rgb(164 134 102 / 0.18);
+  --sandook-canvas-glow-1: rgb(252 214 188 / 0.42);
+  --sandook-canvas-glow-2: rgb(249 229 175 / 0.35);
+  --sandook-radius: 12px;
   --sandook-font-sans: 'Mukta', system-ui, sans-serif;
-  --sandook-font-display: 'Barlow Condensed', 'Mukta', system-ui, sans-serif;
+  --sandook-font-display: 'Mukta', system-ui, sans-serif;
   --sandook-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --sandook-bg: #101415;
-  --sandook-surface: #171c1e;
-  --sandook-surface-sunken: #0b0e0f;
-  --sandook-border: #283033;
-  --sandook-border-strong: #404b4f;
-  --sandook-text: #eaf0f0;
-  --sandook-text-muted: #9aa7a9;
-  --sandook-accent: #4fa8b3;
-  --sandook-accent-hover: #67bac4;
-  --sandook-accent-soft: #142d31;
-  --sandook-accent-fg: #0b1517;
-  --sandook-enamel: #0c3d44;
-  --sandook-enamel-seam: #07282d;
-  --sandook-enamel-hover: #124b53;
-  --sandook-enamel-active: #195b65;
-  --sandook-enamel-fg: #eef3f3;
-  --sandook-enamel-muted: #aac3c7;
-  --sandook-danger: #ee8181;
-  --sandook-danger-hover: #f39c9c;
-  --sandook-danger-soft: #301b1b;
-  --sandook-danger-fg: #180909;
-  --sandook-success: #6ec4a7;
-  --sandook-success-soft: #132821;
-  --sandook-warning: #e6b566;
-  --sandook-warning-soft: #2c2314;
-  --sandook-focus: #4fa8b3;
-  --sandook-overlay: rgb(5 8 9 / 0.68);
+  --sandook-bg: #171210;
+  --sandook-surface: #221b17;
+  --sandook-surface-sunken: #110d0b;
+  --sandook-border: #372d26;
+  --sandook-border-strong: #514237;
+  --sandook-text: #f8f1e7;
+  --sandook-text-muted: #bda997;
+  --sandook-accent: #f07c56;
+  --sandook-accent-hover: #f59575;
+  --sandook-accent-soft: #3b2017;
+  --sandook-accent-fg: #1c0e09;
+  --sandook-accent-warm: #f2b749;
+  --sandook-enamel: #1d1613;
+  --sandook-enamel-seam: #322821;
+  --sandook-enamel-hover: #2b211b;
+  --sandook-enamel-active: #332720;
+  --sandook-enamel-fg: #f8f1e7;
+  --sandook-enamel-muted: #bba795;
+  --sandook-danger: #f68d8d;
+  --sandook-danger-hover: #faadad;
+  --sandook-danger-soft: #381a1a;
+  --sandook-danger-fg: #1f0808;
+  --sandook-success: #74d1a7;
+  --sandook-success-soft: #162e23;
+  --sandook-warning: #f4c35e;
+  --sandook-warning-soft: #342710;
+  --sandook-focus: #f07c56;
+  --sandook-overlay: rgb(10 7 5 / 0.65);
+  --sandook-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.25);
+  --sandook-shadow-sm: 0 2px 8px -1px rgb(0 0 0 / 0.32), 0 1px 2px -1px rgb(0 0 0 / 0.2);
+  --sandook-shadow-md: 0 10px 26px -6px rgb(0 0 0 / 0.45), 0 3px 8px -2px rgb(0 0 0 / 0.28);
+  --sandook-shadow-lg: 0 24px 52px -12px rgb(0 0 0 / 0.6), 0 8px 20px -6px rgb(0 0 0 / 0.35);
+  --sandook-canvas-dot: rgb(255 224 190 / 0.055);
+  --sandook-canvas-glow-1: rgb(240 124 86 / 0.09);
+  --sandook-canvas-glow-2: rgb(242 183 73 / 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --sandook-bg: #101415;
-    --sandook-surface: #171c1e;
-    --sandook-surface-sunken: #0b0e0f;
-    --sandook-border: #283033;
-    --sandook-border-strong: #404b4f;
-    --sandook-text: #eaf0f0;
-    --sandook-text-muted: #9aa7a9;
-    --sandook-accent: #4fa8b3;
-    --sandook-accent-hover: #67bac4;
-    --sandook-accent-soft: #142d31;
-    --sandook-accent-fg: #0b1517;
-    --sandook-enamel: #0c3d44;
-    --sandook-enamel-seam: #07282d;
-    --sandook-enamel-hover: #124b53;
-    --sandook-enamel-active: #195b65;
-    --sandook-enamel-fg: #eef3f3;
-    --sandook-enamel-muted: #aac3c7;
-    --sandook-danger: #ee8181;
-    --sandook-danger-hover: #f39c9c;
-    --sandook-danger-soft: #301b1b;
-    --sandook-danger-fg: #180909;
-    --sandook-success: #6ec4a7;
-    --sandook-success-soft: #132821;
-    --sandook-warning: #e6b566;
-    --sandook-warning-soft: #2c2314;
-    --sandook-focus: #4fa8b3;
-    --sandook-overlay: rgb(5 8 9 / 0.68);
+    --sandook-bg: #171210;
+    --sandook-surface: #221b17;
+    --sandook-surface-sunken: #110d0b;
+    --sandook-border: #372d26;
+    --sandook-border-strong: #514237;
+    --sandook-text: #f8f1e7;
+    --sandook-text-muted: #bda997;
+    --sandook-accent: #f07c56;
+    --sandook-accent-hover: #f59575;
+    --sandook-accent-soft: #3b2017;
+    --sandook-accent-fg: #1c0e09;
+    --sandook-accent-warm: #f2b749;
+    --sandook-enamel: #1d1613;
+    --sandook-enamel-seam: #322821;
+    --sandook-enamel-hover: #2b211b;
+    --sandook-enamel-active: #332720;
+    --sandook-enamel-fg: #f8f1e7;
+    --sandook-enamel-muted: #bba795;
+    --sandook-danger: #f68d8d;
+    --sandook-danger-hover: #faadad;
+    --sandook-danger-soft: #381a1a;
+    --sandook-danger-fg: #1f0808;
+    --sandook-success: #74d1a7;
+    --sandook-success-soft: #162e23;
+    --sandook-warning: #f4c35e;
+    --sandook-warning-soft: #342710;
+    --sandook-focus: #f07c56;
+    --sandook-overlay: rgb(10 7 5 / 0.65);
+    --sandook-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.25);
+    --sandook-shadow-sm: 0 2px 8px -1px rgb(0 0 0 / 0.32), 0 1px 2px -1px rgb(0 0 0 / 0.2);
+    --sandook-shadow-md: 0 10px 26px -6px rgb(0 0 0 / 0.45), 0 3px 8px -2px rgb(0 0 0 / 0.28);
+    --sandook-shadow-lg: 0 24px 52px -12px rgb(0 0 0 / 0.6), 0 8px 20px -6px rgb(0 0 0 / 0.35);
+    --sandook-canvas-dot: rgb(255 224 190 / 0.055);
+    --sandook-canvas-glow-1: rgb(240 124 86 / 0.09);
+    --sandook-canvas-glow-2: rgb(242 183 73 / 0.06);
   }
 }
 
@@ -114,6 +138,7 @@
   --color-primary-hover: var(--sandook-accent-hover);
   --color-primary-soft: var(--sandook-accent-soft);
   --color-primary-foreground: var(--sandook-accent-fg);
+  --color-primary-warm: var(--sandook-accent-warm);
   --color-enamel: var(--sandook-enamel);
   --color-enamel-seam: var(--sandook-enamel-seam);
   --color-enamel-hover: var(--sandook-enamel-hover);
@@ -137,9 +162,41 @@
   --font-sans: var(--sandook-font-sans);
   --font-display: var(--sandook-font-display);
   --font-mono: var(--sandook-font-mono);
-  --radius-sm: 2px;
+  --radius-sm: 8px;
   --radius-md: var(--sandook-radius);
-  --radius-lg: 4px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+}
+
+@keyframes sandook-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sandook-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes sandook-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @layer base {
@@ -160,9 +217,14 @@
     color: var(--sandook-text);
     font-family: var(--sandook-font-sans);
     font-size: 15px;
-    line-height: 1.45;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--sandook-accent-soft);
+    color: var(--sandook-text);
   }
 
   :focus-visible {
