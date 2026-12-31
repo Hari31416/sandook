@@ -228,7 +228,7 @@ function renderBlockToken(token: Token, key: number, ctx: RenderContext, depth: 
       return (
         <blockquote
           key={key}
-          className="my-3 border-l-2 border-primary/50 pl-4 text-muted-foreground"
+          className="my-3 rounded-r-sm border-l-3 border-primary/65 bg-primary-soft/35 py-1.5 pl-4 pr-3 text-muted-foreground"
         >
           {renderBlocks((token as Tokens.Blockquote).tokens, ctx, depth + 1)}
         </blockquote>
@@ -238,7 +238,7 @@ function renderBlockToken(token: Token, key: number, ctx: RenderContext, depth: 
       return (
         <pre
           key={key}
-          className="my-3 overflow-x-auto rounded-sm border border-border bg-muted p-3 font-mono text-[13px] leading-relaxed text-foreground"
+          className="my-3 overflow-x-auto rounded-md border border-border bg-muted/85 p-3.5 font-mono text-[13px] leading-relaxed text-foreground"
         >
           <code data-lang={code.lang || undefined}>{code.text}</code>
         </pre>

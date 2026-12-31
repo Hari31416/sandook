@@ -179,8 +179,8 @@ export function NoteEditor({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-card/85 px-3 py-2.5 backdrop-blur-xs sm:px-5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Button
             variant="ghost"
             size="icon"
@@ -195,16 +195,16 @@ export function NoteEditor({
             <div
               role="group"
               aria-label="Editor mode"
-              className="inline-flex items-center rounded-sm border border-border bg-background p-0.5"
+              className="inline-flex items-center rounded-md border border-border bg-muted p-0.5"
             >
               <button
                 type="button"
                 aria-pressed={mode === 'edit'}
                 onClick={() => onModeChange('edit')}
                 className={cn(
-                  'rounded-sm px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-9',
+                  'rounded-[9px] px-3 py-1 text-xs font-semibold transition-[background-color,color,box-shadow] cursor-pointer [@media(pointer:coarse)]:min-h-9',
                   mode === 'edit'
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-card text-foreground shadow-[var(--sandook-shadow-xs)]'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -215,9 +215,9 @@ export function NoteEditor({
                 aria-pressed={mode === 'preview'}
                 onClick={() => onModeChange('preview')}
                 className={cn(
-                  'rounded-sm px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-9',
+                  'rounded-[9px] px-3 py-1 text-xs font-semibold transition-[background-color,color,box-shadow] cursor-pointer [@media(pointer:coarse)]:min-h-9',
                   mode === 'preview'
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-card text-foreground shadow-[var(--sandook-shadow-xs)]'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -231,10 +231,25 @@ export function NoteEditor({
               role={saveStatus === 'error' ? 'status' : undefined}
               aria-live="polite"
               className={cn(
-                'truncate text-xs',
-                saveStatus === 'error' ? 'text-destructive' : 'text-muted-foreground',
+                'inline-flex items-center gap-1.5 truncate rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                saveStatus === 'error'
+                  ? 'bg-destructive-soft text-destructive'
+                  : saveStatus === 'saved'
+                    ? 'bg-success-soft text-success'
+                    : 'bg-muted text-muted-foreground',
               )}
             >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  saveStatus === 'error'
+                    ? 'bg-destructive'
+                    : saveStatus === 'saved'
+                      ? 'bg-success'
+                      : 'bg-warning',
+                )}
+              />
               {statusText}
             </span>
           ) : null}
@@ -321,8 +336,8 @@ export function NoteEditor({
           onClose={onCloseCompare}
         />
       ) : mode === 'edit' ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-          <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
+          <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-4 rounded-lg border border-border/80 bg-card px-5 py-6 shadow-[var(--sandook-shadow-sm)] sm:px-9 sm:py-8">
             <input
               type="text"
               value={title}
@@ -330,7 +345,7 @@ export function NoteEditor({
               onChange={(event) => onTitleChange(event.target.value)}
               placeholder="Title"
               aria-label="Note title"
-              className="w-full bg-transparent text-2xl font-semibold tracking-tight text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="w-full bg-transparent text-3xl font-extrabold tracking-tight text-foreground placeholder:text-muted-foreground/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
             <textarea
               ref={textareaRef}
@@ -341,14 +356,14 @@ export function NoteEditor({
               placeholder="Write in Markdown..."
               aria-label="Note body"
               aria-keyshortcuts="Control+B Meta+B Control+I Meta+I"
-              className="min-h-[18rem] w-full flex-1 resize-none bg-transparent font-mono text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="min-h-[18rem] w-full flex-1 resize-none bg-transparent font-sans text-[15.5px] leading-[1.7] text-foreground placeholder:text-muted-foreground/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
           </div>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-          <article className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-            <h1 className="border-b border-border pb-3 text-2xl font-semibold tracking-tight text-foreground">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
+          <article className="mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-lg border border-border/80 bg-card px-5 py-6 shadow-[var(--sandook-shadow-sm)] sm:px-9 sm:py-8">
+            <h1 className="border-b border-border/80 pb-3 text-3xl font-extrabold tracking-tight text-foreground">
               {displayTitle(title, body)}
             </h1>
             <MarkdownView source={body} attachments={attachmentEntries} />
@@ -372,7 +387,7 @@ export function NoteEditor({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex items-center justify-center bg-primary-soft/65"
         >
-          <p className="rounded-sm border border-primary bg-card px-4 py-2 text-sm font-medium text-foreground">
+          <p className="rounded-lg border border-primary bg-card px-5 py-3 text-sm font-semibold text-foreground shadow-[var(--sandook-shadow-md)]">
             Drop files to attach to this note
           </p>
         </div>

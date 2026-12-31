@@ -34,10 +34,10 @@ main {
 
 h1 {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  font-size: 1.875rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
 .date {
@@ -51,10 +51,11 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  padding: 0.875rem;
+  padding: 1rem;
   background: var(--sandook-surface);
   border: 1px solid var(--sandook-border);
-  border-radius: var(--sandook-radius);
+  border-radius: calc(var(--sandook-radius) + 4px);
+  box-shadow: 0 2px 8px -2px rgb(48 31 15 / 0.08);
 }
 
 .field {
@@ -157,12 +158,14 @@ button:disabled {
 }
 
 .habit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  background: var(--sandook-surface);
-  border: 1px solid var(--sandook-border);
-  border-radius: var(--sandook-radius);
+  background: transparent;
+  border: 0;
 }
 
 .habit-list:empty {
@@ -173,12 +176,24 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.875rem 1rem;
-  border-top: 1px solid var(--sandook-border);
+  padding: 1rem 1.125rem;
+  background: var(--sandook-surface);
+  border: 1px solid var(--sandook-border);
+  border-radius: calc(var(--sandook-radius) + 4px);
+  box-shadow: 0 2px 6px -2px rgb(48 31 15 / 0.06);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    border-color 150ms ease;
+}
+
+.habit:hover {
+  border-color: var(--sandook-border-strong);
+  box-shadow: 0 6px 16px -6px rgb(48 31 15 / 0.11);
 }
 
 .habit:first-child {
-  border-top: 0;
+  border-top: 1px solid var(--sandook-border);
 }
 
 .habit-main {

@@ -86,7 +86,7 @@ export function ConflictView({
             <section
               key={version.key}
               aria-label={version.label}
-              className="flex flex-col justify-between gap-4 rounded-sm border border-border-strong bg-card p-4"
+              className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)]"
             >
               <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
@@ -163,7 +163,7 @@ export function ConflictView({
 
       <section
         aria-label="Combined note"
-        className="flex flex-col gap-3 rounded-sm border border-border-strong bg-card p-4"
+        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-[var(--sandook-shadow-sm)]"
       >
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold text-foreground">Combined text</h3>
