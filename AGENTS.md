@@ -7,7 +7,8 @@ change it first, then the code. [docs/plan.md](docs/plan.md) says why.
 
 - `make setup` installs dependencies and git hooks.
 - `make check` must pass before a commit.
-- `make test-browser` (plugin sandbox) and `make test-e2e` (the built shell) use the installed Chrome, headless. Run them after changes to core, the shell or a plugin.
+- `make test-browser` (plugin sandbox) and `make test-e2e` (the built shell) use the installed Chrome, headless. They cover core, the shell and plugins.
+- The full suites are slow, so run them once, at the end of the task. While working, run only what the change touches: `pnpm exec vitest run <file>`, or `pnpm exec vitest run --config tests/e2e/vitest.config.ts <name>`. A small follow-up, such as a style tweak, needs no full run of its own.
 - `make format`, `make build`, `make dev` (the shell on the fake core), `pnpm run dev` (tests in watch mode).
 
 ## Code rules
