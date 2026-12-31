@@ -20,6 +20,13 @@ export class SdkError extends Error {
     super(message);
     this.code = code;
   }
+
+  /** By shape, because a plugin bundles its own copy of this class. */
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    if (typeof value !== 'object' || value === null) return false;
+    const { name, code } = value as Record<string, unknown>;
+    return name === 'SdkError' && codes.some((known) => known === code);
+  }
 }
 
 /** How an error crosses a message channel. */

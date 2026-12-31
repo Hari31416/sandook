@@ -55,7 +55,9 @@ type JsonSchema = Record<string, unknown>
 
 **Identity.** An internal app is known by its `id`. An external plugin is known by its manifest URL, because anyone can claim an `id`. The core stores data under that key, so a plugin from another URL can never open it. Moving a plugin to a new URL needs the user's approval.
 
-**Entry.** `ui` runs in the page. `logic` runs in a worker and handles actions and migrations. An app with a screen and no actions needs only `ui`. An internal app's entries are lazy-loaded packages. An external plugin's are single files with pinned hashes.
+**Entry.** `ui` runs in the page. `logic` runs in a worker and handles actions and migrations. An app with a screen and no actions needs only `ui`. An internal app's entries are lazy-loaded packages. An external plugin's are single files with pinned hashes. Each is one classic script that sets the global `sandookPlugin`, which is what a Vite library build in `iife` format produces.
+
+**Install.** The manifest URL is https, or http on localhost, and its server must send CORS headers. Files sit in the manifest's folder. A redirect to another site is refused. Entry files are at most 10 MB and an icon 256 KB. An offer to install, update or move expires after 10 minutes. A move must keep the same `id`.
 
 **Schemas** use a small part of JSON Schema: objects, arrays, strings, numbers, integers, booleans, `null`, `enum`, `anyOf`, lengths and ranges. No `$ref`, and no `pattern`, because a hostile regular expression can hang the core. A record is always an object.
 
@@ -255,7 +257,10 @@ Starting limits, to revisit with real use:
 | `list` page | 1,000 records |
 | One file | 200 MB for plugins |
 | Calls in flight per app | 64, then they queue |
-| Storage per plugin | 100 MB, then the user is asked |
+| Storage per plugin | 100 MB, then the user is asked, and again every 100 MB |
+| Calls waiting per plugin | 1,000, then `quota` |
+| Plugin action | 5 minutes, then `cancelled` |
+| Plugin migration step | 30 seconds, then `cancelled` |
 
 The core cannot stop a plugin from posting a huge message. It can only reject it after it arrives.
 

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { fromWireError, SdkError, toWireError } from '../src/index.js';
 
+describe('SdkError', () => {
+  it('is recognised when it comes from another copy of the SDK', () => {
+    const other = Object.assign(new Error('gone'), { name: 'SdkError', code: 'not-found' });
+    expect(other).toBeInstanceOf(SdkError);
+    expect(new Error('gone')).not.toBeInstanceOf(SdkError);
+    expect({ name: 'SdkError', code: 'nope' }).not.toBeInstanceOf(SdkError);
+  });
+});
+
 describe('error wire form', () => {
   it('survives structured clone', () => {
     const wire = structuredClone(toWireError(new SdkError('stale', 'The record changed.')));

@@ -1,0 +1,80 @@
+// The host's side of a sandboxed iframe.
+import { SdkError, type Manifest } from '@sandook/sdk';
+
+/** How long a served document may take to say it is ready. */
+export const FRAME_TIMEOUT_MS = 10_000;
+
+/** Permissions Policy features the iframe gets, only as far as the manifest asks. */
+export function allowAttribute(frame: Manifest['frame']): string {
+  return [frame?.isolated && 'cross-origin-isolated', frame?.clipboardWrite && 'clipboard-write']
+    .filter(Boolean)
+    .join('; ');
+}
+
+export interface SandboxedFrame {
+  element: HTMLIFrameElement;
+  /** Waits for the next message from this frame of the given type. */
+  next(type: string, timeoutMs?: number): Promise<Record<string, unknown>>;
+  post(message: unknown, transfer?: Transferable[]): void;
+  remove(): void;
+}
+
+/** Appends a sandboxed iframe and resolves once its document says it is ready. */
+export async function openFrame(options: {
+  url: string;
+  parent: Element;
+  allow?: string;
+  title?: string;
+  hidden?: boolean;
+  /** The frame loaded a second document. The new one is given nothing. */
+  onReload?: () => void;
+  timeoutMs?: number;
+}): Promise<SandboxedFrame> {
+  const element = document.createElement('iframe');
+  element.setAttribute('sandbox', 'allow-scripts');
+  if (options.allow) element.setAttribute('allow', options.allow);
+  element.title = options.title ?? '';
+  element.hidden = options.hidden ?? false;
+  element.style.cssText = 'border:0;width:100%;height:100%';
+
+  const frame: SandboxedFrame = {
+    element,
+    next(type, timeoutMs = FRAME_TIMEOUT_MS) {
+      return new Promise((resolve, reject) => {
+        const done = () => {
+          removeEventListener('message', receive);
+          clearTimeout(timer);
+        };
+        const receive = (event: MessageEvent) => {
+          const data = event.data as Record<string, unknown> | null;
+          if (event.source !== element.contentWindow || data?.type !== type) return;
+          done();
+          resolve(data);
+        };
+        const timer = setTimeout(() => {
+          done();
+          reject(new SdkError('internal', 'The frame did not answer.'));
+        }, timeoutMs);
+        addEventListener('message', receive);
+      });
+    },
+    // An opaque origin cannot be named, hence "*".
+    post: (message, transfer = []) => element.contentWindow?.postMessage(message, '*', transfer),
+    remove: () => element.remove(),
+  };
+
+  let loads = 0;
+  element.addEventListener('load', () => {
+    if (++loads > 1) options.onReload?.();
+  });
+  element.src = options.url;
+  const ready = frame.next('sandook:ready', options.timeoutMs);
+  options.parent.append(element);
+  try {
+    await ready;
+  } catch (error) {
+    frame.remove();
+    throw error;
+  }
+  return frame;
+}

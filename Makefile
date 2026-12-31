@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup dev build format format-check lint typecheck test check hooks pre-commit
+.PHONY: help setup dev build format format-check lint typecheck test test-browser check hooks pre-commit
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -28,6 +28,9 @@ typecheck: ## Type-check every package
 
 test: ## Run the tests once
 	pnpm run test
+
+test-browser: ## Run the browser tests on the installed Chrome
+	pnpm exec vitest run --config tests/plugins/vitest.config.ts
 
 check: ## Format check, lint, type-check and test, in parallel
 	$(MAKE) -j4 format-check lint typecheck test
