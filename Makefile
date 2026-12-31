@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup dev build format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
+.PHONY: help setup dev run build format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
 
 help: ## Show the targets
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -10,6 +10,9 @@ setup: ## Install dependencies and git hooks
 
 dev: ## Run the shell on the fake core
 	pnpm --filter @sandook/shell run dev
+
+run: ## Build and run the shell on the real core
+	pnpm --filter @sandook/shell run build && pnpm --filter @sandook/shell run preview
 
 build: ## Build the shell and publishable packages
 	pnpm run build
