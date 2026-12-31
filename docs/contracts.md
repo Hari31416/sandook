@@ -24,6 +24,7 @@ interface Manifest {
   version: string               // semver, shown to the user
   sdk: 1
   description?: string
+  category?: Category           // where the shell shelves the app
   icon?: string                 // path to an SVG or PNG
   entry: { ui?: string; logic?: string }   // at least one
   permissions?: Permission[]
@@ -31,6 +32,8 @@ interface Manifest {
   collections?: Record<string, Collection>
   actions?: ActionSpec[]
 }
+
+type Category = 'writing' | 'tracking' | 'documents' | 'media' | 'converters' | 'developer'
 
 type Permission = 'search.all' | 'ai.ocr' | 'ai.embed' | 'ai.generate'
 
@@ -56,6 +59,10 @@ type JsonSchema = Record<string, unknown>
 **Identity.** An internal app is known by its `id`. An external plugin is known by its manifest URL, because anyone can claim an `id`. The core stores data under that key, so a plugin from another URL can never open it. Moving a plugin to a new URL needs the user's approval.
 
 **Entry.** `ui` runs in the page. `logic` runs in a worker and handles actions and migrations. An app with a screen and no actions needs only `ui`. An internal app's entries are lazy-loaded packages. An external plugin's are single files with pinned hashes. Each is one classic script that sets the global `sandookPlugin`, which is what a Vite library build in `iife` format produces.
+
+**Category.** The shell groups apps by `category` once there are many of them. It is only a label: it grants nothing and changes nothing in core. The list is closed, so shelves stay few and two plugins cannot spell the same shelf differently. An app without one goes under "Other".
+
+**Icon.** Optional. Without one, the shell draws a label from the app's `id`: a colour, a pattern and the first letter of its name. The same `id` always gets the same label.
 
 **Install.** The manifest URL is https, or http on localhost, and its server must send CORS headers. Files sit in the manifest's folder. A redirect to another site is refused. Entry files are at most 10 MB and an icon 256 KB. An offer to install, update or move expires after 10 minutes. A move must keep the same `id`.
 
@@ -297,7 +304,7 @@ Apps ask for a task, not a model. The user picks the model in the shell. With an
 
 ```json
 {
-  "manifest": 1, "id": "notes", "name": "Notes", "version": "0.1.0", "sdk": 1,
+  "manifest": 1, "id": "notes", "name": "Notes", "version": "0.1.0", "sdk": 1, "category": "writing",
   "entry": { "ui": "ui.js", "logic": "logic.js" },
   "collections": {
     "notes": {
@@ -328,7 +335,7 @@ Two devices edit one note offline, and both versions survive. The last opened no
 
 ```json
 {
-  "manifest": 1, "id": "scan", "name": "Scan", "version": "0.1.0", "sdk": 1,
+  "manifest": 1, "id": "scan", "name": "Scan", "version": "0.1.0", "sdk": 1, "category": "documents",
   "entry": { "ui": "ui.js", "logic": "logic.js" },
   "permissions": ["ai.ocr"],
   "collections": {
@@ -373,7 +380,7 @@ A second device may get the records before the PDF. `here: false` lets Scan show
 
 ```json
 {
-  "manifest": 1, "id": "habits", "name": "Habits", "version": "0.1.0", "sdk": 1,
+  "manifest": 1, "id": "habits", "name": "Habits", "version": "0.1.0", "sdk": 1, "category": "tracking",
   "entry": { "ui": "ui.js" },
   "collections": {
     "habits": {

@@ -6,6 +6,15 @@ const MAX_BYTES = 64 * 1024;
 
 const permissions = ['search.all', 'ai.ocr', 'ai.embed', 'ai.generate'] as const;
 
+const categories = [
+  'writing',
+  'tracking',
+  'documents',
+  'media',
+  'converters',
+  'developer',
+] as const;
+
 const text = (max: number) => z.string().min(1).max(max);
 const matching = (pattern: RegExp, message: string) => z.string().regex(pattern, message);
 
@@ -57,6 +66,7 @@ const manifest = z.strictObject({
   version: semver,
   sdk: z.literal(1),
   description: z.string().max(500).optional(),
+  category: z.enum(categories).optional(),
   icon: file.regex(/\.(svg|png)$/i, 'must be an SVG or PNG file').optional(),
   entry: z
     .strictObject({ ui: file.optional(), logic: file.optional() })

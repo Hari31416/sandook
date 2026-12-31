@@ -139,6 +139,7 @@ describe('parseManifest', () => {
     ['empty anyOf', withField({ anyOf: [] }), /anyOf/],
     ['object in enum', withField({ enum: [{}] }), /enum/],
     ['schema too deep', withField(nest(16)), /nested more than/],
+    ['unknown category', { ...valid, category: 'stuff' }, /category/],
     ['manifest too large', { ...valid, description: 'x'.repeat(70_000) }, /larger than 64 KB/],
     ['__proto__ key', JSON.parse('{"__proto__": {}}'), /__proto__/],
   ];

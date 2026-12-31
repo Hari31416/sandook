@@ -4,6 +4,8 @@
   "name": "Notes",
   "version": "0.1.0",
   "sdk": 1,
+  "description": "Write in Markdown, with files attached.",
+  "category": "writing",
   "entry": {
     "ui": "ui.js",
     "logic": "logic.js"
