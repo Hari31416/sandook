@@ -20,6 +20,8 @@ export { Progress } from './components/progress';
 export { Separator } from './components/separator';
 export { Switch } from './components/switch';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/tabs';
+export { Tooltip } from './components/tooltip';
+export type { TooltipProps } from './components/tooltip';
 export { cn } from './lib/cn';
 export { getThemeTokens, THEME_TOKENS_DARK, THEME_TOKENS_LIGHT } from './tokens';
 export type { ResolvedTheme } from './tokens';

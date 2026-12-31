@@ -15,13 +15,20 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-const field = (label: string, input: HTMLInputElement) => el('label', {}, `${label} `, input);
+const field = (label: string, input: HTMLInputElement, className = 'field') =>
+  el('label', { className }, label, input);
 
 /**
  * Inputs sent with a button or with Enter. Not a `<form>`: the sandbox blocks form submission, and
  * no `submit` event fires.
  */
-function entry(action: string, send: () => void, ...fields: [string, HTMLInputElement][]) {
+function entry(
+  action: string,
+  send: () => void,
+  className: string,
+  buttonClass: string,
+  ...fields: [string, HTMLInputElement, string?][]
+) {
   for (const [, input] of fields) {
     input.onkeydown = (event) => {
       // Enter also ends the composition of some scripts.
@@ -30,9 +37,9 @@ function entry(action: string, send: () => void, ...fields: [string, HTMLInputEl
   }
   return el(
     'div',
-    { role: 'group' },
-    ...fields.map(([label, input]) => field(label, input)),
-    el('button', { type: 'button', textContent: action, onclick: send }),
+    { role: 'group', className },
+    ...fields.map(([label, input, fieldClass]) => field(label, input, fieldClass)),
+    el('button', { type: 'button', className: buttonClass, textContent: action, onclick: send }),
   );
 }
 
@@ -40,15 +47,29 @@ function entry(action: string, send: () => void, ...fields: [string, HTMLInputEl
 function row(sdk: Sdk, act: (change: () => Promise<void>) => void) {
   let habit: HabitView;
   let day = '';
-  const name = el('h3');
+  const name = el('h3', { className: 'habit-name' });
+  const streakText = el('p', { className: 'habit-streak' });
+  const info = el('div', { className: 'habit-info' }, name, streakText);
+
   const box = el('input', { type: 'checkbox' });
-  const yesNo = el('label', {}, box, ' Done today');
-  const count = el('span');
-  const add = el('button', { type: 'button', textContent: 'Add one' });
-  const remove = el('button', { type: 'button', textContent: 'Remove one' });
-  const counted = el('div', {}, count, add, remove);
-  const streakText = el('p');
-  const newName = el('input');
+  const yesNo = el('label', { className: 'check' }, box, ' Done today');
+
+  const count = el('span', { className: 'count' });
+  const remove = el('button', { type: 'button', className: 'step-btn', textContent: 'Remove one' });
+  const add = el('button', {
+    type: 'button',
+    className: 'step-btn step-add',
+    textContent: 'Add one',
+  });
+  const counted = el(
+    'div',
+    { className: 'counter' },
+    count,
+    el('div', { className: 'steppers' }, remove, add),
+  );
+  const primary = el('div', { className: 'habit-main' }, info, yesNo, counted);
+
+  const newName = el('input', { type: 'text' });
   const rename = entry(
     'Save name',
     () => {
@@ -57,12 +78,15 @@ function row(sdk: Sdk, act: (change: () => Promise<void>) => void) {
       details.open = false;
       act(() => renameHabit(sdk.records, habit.id, value));
     },
-    ['New name', newName],
+    'rename-group',
+    'btn-primary',
+    ['New name', newName, 'field field-grow'],
   );
-  const open = el('summary', { textContent: 'Rename' });
-  const details = el('details', {}, open, rename);
-  const archive = el('button', { type: 'button' });
-  const item = el('li', {}, name, yesNo, counted, streakText, details, el('div', {}, archive));
+  const open = el('summary', { className: 'quiet-link', textContent: 'Rename' });
+  const details = el('details', { className: 'habit-rename' }, open, rename);
+  const archive = el('button', { type: 'button', className: 'quiet-btn' });
+  const actions = el('div', { className: 'habit-actions' }, details, archive);
+  const item = el('li', { className: 'habit' }, primary, actions);
 
   box.onchange = () => {
     const change = box.checked ? check : uncheck;
@@ -83,6 +107,8 @@ function row(sdk: Sdk, act: (change: () => Promise<void>) => void) {
       day = today;
       name.textContent = habit.name;
       item.ariaLabel = habit.name;
+      item.dataset.done = habit.done ? 'true' : 'false';
+      item.dataset.archived = habit.archived ? 'true' : 'false';
       yesNo.hidden = habit.archived || habit.target !== undefined;
       counted.hidden = habit.archived || habit.target === undefined;
       box.checked = habit.done;
@@ -95,13 +121,18 @@ function row(sdk: Sdk, act: (change: () => Promise<void>) => void) {
 }
 
 export function screen(root: HTMLElement, sdk: Sdk): () => void {
-  const failure = el('p', { role: 'alert' });
+  const failure = el('p', { role: 'alert', className: 'alert' });
   const report = (error: unknown) => {
     failure.textContent = error instanceof Error ? error.message : String(error);
   };
 
-  const name = el('input');
-  const target = el('input', { type: 'number', min: '1', step: '1', size: 4 });
+  const name = el('input', { type: 'text', placeholder: 'e.g. Read 10 pages' });
+  const target = el('input', {
+    type: 'number',
+    min: '1',
+    step: '1',
+    placeholder: 'Yes / no',
+  });
   const form = entry(
     'Add habit',
     () => {
@@ -112,27 +143,30 @@ export function screen(root: HTMLElement, sdk: Sdk): () => void {
       name.value = target.value = '';
       act(() => addHabit(sdk.records, value, times));
     },
-    ['Habit', name],
-    ['Times a day (empty for yes or no)', target],
+    'add-bar',
+    'btn-primary',
+    ['Habit', name, 'field field-name'],
+    ['Times a day (empty for yes or no)', target, 'field field-target'],
   );
   form.ariaLabel = 'New habit';
-  const date = el('p');
-  const empty = el('p', { textContent: 'No habits yet.' });
-  const active = el('ul', { ariaLabel: 'Habits' });
-  const archived = el('ul', { ariaLabel: 'Archived habits' });
-  const archive = el('details', {}, el('summary', { textContent: 'Archived' }), archived);
+
+  const date = el('p', { className: 'date' });
+  const header = el('header', { className: 'header' }, el('h1', { textContent: 'Habits' }), date);
+  const empty = el('p', { className: 'empty', textContent: 'No habits yet.' });
+  const active = el('ul', { className: 'habit-list', ariaLabel: 'Habits' });
+  const archived = el('ul', { className: 'habit-list', ariaLabel: 'Archived habits' });
+  const archive = el(
+    'details',
+    { className: 'archived-section' },
+    el('summary', { className: 'archived-summary', textContent: 'Archived' }),
+    archived,
+  );
   root.append(
     el('style', { textContent: styles }),
     el(
       'main',
       {},
-      el('h1', { textContent: 'Habits' }),
-      date,
-      form,
-      failure,
-      empty,
-      active,
-      archive,
+      el('div', { className: 'shell' }, header, form, failure, empty, active, archive),
     ),
   );
 

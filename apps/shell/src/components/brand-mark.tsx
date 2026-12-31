@@ -1,6 +1,6 @@
 import type { AppInfo } from '@sandook/core';
 import { cn } from '@sandook/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { safeIconUrl } from '../format';
 
 /** Geometric steel hasp mark representing the latch of a sheet-metal trunk. */
@@ -32,14 +32,16 @@ export function AppIcon({
   app,
   size = 'sm',
   className,
+  fallback = null,
 }: {
   app: Pick<AppInfo, 'iconUrl' | 'manifest'>;
   size?: 'sm' | 'md';
   className?: string;
+  fallback?: ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
   const src = safeIconUrl(app.iconUrl);
-  if (!src || failed) return null;
+  if (!src || failed) return fallback;
 
   const dim = size === 'sm' ? 20 : 28;
   return (

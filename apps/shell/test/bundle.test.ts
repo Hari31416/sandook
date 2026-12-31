@@ -60,11 +60,13 @@ describe('shell production build', () => {
       );
       expect(externalUrls).toEqual([]);
 
-      // Verify Settings, Attention, and CommandPaletteBody are split out of the entry chunk.
+      // Verify lazy views and dialogs are split out of the entry chunk.
       const jsFiles = files.filter((file) => file.endsWith('.js')).map((f) => path.basename(f));
       expect(jsFiles.some((name) => name.includes('settings-view'))).toBe(true);
       expect(jsFiles.some((name) => name.includes('attention-view'))).toBe(true);
-      expect(jsFiles.some((name) => name.includes('command-palette-body'))).toBe(true);
+      expect(jsFiles.some((name) => name.includes('command-palette'))).toBe(true);
+      expect(jsFiles.some((name) => name.includes('dropped-files-dialog'))).toBe(true);
+      expect(jsFiles.some((name) => name.includes('pick-files-dialog'))).toBe(true);
 
       const entryMatch = indexHtml.match(/assets\/(index-[^"]+\.js)/);
       expect(entryMatch).not.toBeNull();
@@ -72,6 +74,8 @@ describe('shell production build', () => {
       expect(entryContent).not.toContain('Export encrypted backup');
       expect(entryContent).not.toContain('Allow installing plugins');
       expect(entryContent).not.toContain('Search apps and records...');
+      expect(entryContent).not.toContain('DialogOverlay');
+      expect(entryContent).not.toContain('data-radix-dialog');
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

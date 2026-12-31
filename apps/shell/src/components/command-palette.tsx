@@ -1,18 +1,15 @@
 import type { ActionChoice, AppInfo, Core } from '@sandook/core';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@sandook/ui';
-import { lazy, Suspense } from 'react';
 import type { DroppedFileSet, ShellRoute } from '../types';
-
-const CommandPaletteBody = lazy(async () => {
-  const mod = await import('./command-palette-body');
-  return { default: mod.CommandPaletteBody };
-});
+import { CommandPaletteBody } from './command-palette-body';
 
 export function CommandPalette({
   open,
   core,
   apps,
   dropped,
+  initialQuery,
+  onTakePendingQuery,
   onOpenChange,
   onNavigate,
   onRunDroppedAction,
@@ -21,6 +18,8 @@ export function CommandPalette({
   core: Core;
   apps: AppInfo[];
   dropped: DroppedFileSet | undefined;
+  initialQuery?: string | undefined;
+  onTakePendingQuery?: (() => string) | undefined;
   onOpenChange: (open: boolean) => void;
   onNavigate: (route: ShellRoute) => void;
   onRunDroppedAction: (choice: ActionChoice) => void;
@@ -36,18 +35,16 @@ export function CommandPalette({
           Open apps, search records across apps, or run an action for a dropped file.
         </DialogDescription>
         {open ? (
-          <Suspense
-            fallback={<p className="px-4 py-6 text-sm text-muted-foreground">Loading search...</p>}
-          >
-            <CommandPaletteBody
-              core={core}
-              apps={apps}
-              dropped={dropped}
-              onClose={() => onOpenChange(false)}
-              onNavigate={onNavigate}
-              onRunDroppedAction={onRunDroppedAction}
-            />
-          </Suspense>
+          <CommandPaletteBody
+            core={core}
+            apps={apps}
+            dropped={dropped}
+            initialQuery={initialQuery}
+            onTakePendingQuery={onTakePendingQuery}
+            onClose={() => onOpenChange(false)}
+            onNavigate={onNavigate}
+            onRunDroppedAction={onRunDroppedAction}
+          />
         ) : null}
       </DialogContent>
     </Dialog>

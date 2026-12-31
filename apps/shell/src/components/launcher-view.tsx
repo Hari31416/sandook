@@ -92,7 +92,15 @@ export function LauncherView({
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight text-foreground">Apps</h1>
 
-      <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+      <div
+        className={`grid grid-cols-1 gap-px border border-border bg-border ${
+          apps.length === 1
+            ? ''
+            : apps.length === 2
+              ? 'sm:grid-cols-2'
+              : 'sm:grid-cols-2 lg:grid-cols-3'
+        }`}
+      >
         {apps.map((app) => {
           const state = app.state;
           const statusLabel =

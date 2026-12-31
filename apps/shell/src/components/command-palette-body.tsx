@@ -23,6 +23,8 @@ export function CommandPaletteBody({
   core,
   apps,
   dropped,
+  initialQuery = '',
+  onTakePendingQuery,
   onClose,
   onNavigate,
   onRunDroppedAction,
@@ -30,12 +32,14 @@ export function CommandPaletteBody({
   core: Core;
   apps: AppInfo[];
   dropped: DroppedFileSet | undefined;
+  initialQuery?: string | undefined;
+  onTakePendingQuery?: (() => string) | undefined;
   onClose: () => void;
   onNavigate: (route: ShellRoute) => void;
   onRunDroppedAction: (choice: ActionChoice) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [hits, setHits] = useState<Hit[]>([]);
   const [searchError, setSearchError] = useState<string | undefined>(undefined);
   const [searching, setSearching] = useState(false);
@@ -43,8 +47,17 @@ export function CommandPaletteBody({
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    const captured = onTakePendingQuery?.();
+    if (captured) {
+      setQuery(captured);
+    }
+    const input = inputRef.current;
+    if (input) {
+      input.focus();
+      const length = (captured || input.value).length;
+      input.setSelectionRange(length, length);
+    }
+  }, [onTakePendingQuery]);
 
   useEffect(() => {
     if (!dropped || dropped.mimes.length === 0) {

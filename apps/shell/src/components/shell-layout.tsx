@@ -1,14 +1,35 @@
 import type { AppInfo } from '@sandook/core';
 import { Button, cn } from '@sandook/ui';
-import { AlertCircle, Menu, Search, Settings, X } from 'lucide-react';
+import { Menu, Search } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { readSidebarCollapsed, type SidebarController } from '../sidebar';
 import type { ShellRoute } from '../types';
-import { AppIcon, SandookMark } from './brand-mark';
+import { SandookMark } from './brand-mark';
+import { SidebarNav } from './sidebar-nav';
+
+const DESKTOP_SIDEBAR_ID = 'sandook-desktop-sidebar';
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target.isContentEditable) return true;
+  if (target.getAttribute('role') === 'textbox') return true;
+  if (
+    target.closest(
+      '[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]',
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export function ShellLayout({
   apps,
   route,
   attentionCount,
+  sidebar,
   onNavigate,
   onOpenPalette,
   banner,
@@ -17,12 +38,30 @@ export function ShellLayout({
   apps: AppInfo[];
   route: ShellRoute;
   attentionCount: number;
+  sidebar?: SidebarController | undefined;
   onNavigate: (route: ShellRoute) => void;
   onOpenPalette: () => void;
   banner?: ReactNode;
   children: ReactNode;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [localCollapsed, setLocalCollapsed] = useState<boolean>(() =>
+    sidebar ? sidebar.isCollapsed() : readSidebarCollapsed(),
+  );
+
+  useEffect(() => {
+    if (!sidebar) return;
+    setLocalCollapsed(sidebar.isCollapsed());
+    return sidebar.subscribe(setLocalCollapsed);
+  }, [sidebar]);
+
+  const toggleCollapsed = () => {
+    if (sidebar) {
+      sidebar.toggle();
+    } else {
+      setLocalCollapsed((prev) => !prev);
+    }
+  };
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -37,136 +76,33 @@ export function ShellLayout({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
 
-  const activeApp = route.view === 'app' ? apps.find((a) => a.key === route.appKey) : undefined;
-
   const isMac =
     typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
   const shortcutLabel = isMac ? 'Cmd K' : 'Ctrl K';
+  const toggleShortcutLabel = isMac ? 'Cmd+B' : 'Ctrl+B';
 
-  const navContent = (
-    <div className="flex h-full flex-col bg-enamel text-enamel-foreground">
-      <div className="flex h-14 items-center justify-between border-b border-enamel-seam px-4">
-        <button
-          type="button"
-          onClick={() => onNavigate({ view: 'launcher' })}
-          className="inline-flex items-center gap-2.5 rounded-sm py-1 pr-2 text-left text-enamel-foreground transition-opacity hover:opacity-85 cursor-pointer focus-visible:outline-enamel-foreground [@media(pointer:coarse)]:min-h-11"
-        >
-          <SandookMark />
-          <span className="flex items-baseline gap-2">
-            <span className="wordmark text-[20px] font-semibold leading-none">Sandook</span>
-            <span className="text-xs font-medium leading-none text-enamel-muted">संदूक</span>
-          </span>
-        </button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Close navigation"
-          className="text-enamel-foreground hover:bg-enamel-hover lg:hidden"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== 'b') return;
+      const matchesModifier = isMac
+        ? event.metaKey && !event.ctrlKey
+        : event.ctrlKey && !event.metaKey;
+      if (!matchesModifier) return;
+      if (isEditableTarget(event.target) || isEditableTarget(document.activeElement)) return;
+      event.preventDefault();
+      if (sidebar) {
+        sidebar.toggle();
+      } else {
+        setLocalCollapsed((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMac, sidebar]);
 
-      <div className="border-b border-enamel-seam p-3">
-        <button
-          type="button"
-          onClick={() => {
-            setDrawerOpen(false);
-            onOpenPalette();
-          }}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-sm border border-enamel-muted/35 bg-enamel-seam/55 px-2.5 text-sm text-enamel-muted transition-colors hover:border-enamel-muted/60 hover:text-enamel-foreground cursor-pointer focus-visible:outline-enamel-foreground [@media(pointer:coarse)]:min-h-11"
-        >
-          <span className="inline-flex items-center gap-2 truncate">
-            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Search</span>
-          </span>
-          <kbd className="hidden rounded-sm border border-enamel-muted/35 px-1.5 py-0.5 font-mono text-[10px] font-medium text-enamel-muted sm:inline">
-            {shortcutLabel}
-          </kbd>
-        </button>
-      </div>
-
-      <nav
-        aria-label="Primary"
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2.5"
-      >
-        {apps.length > 0 ? (
-          <ul className="flex flex-col gap-0.5">
-            {apps.map((app) => {
-              const isActive = route.view === 'app' && route.appKey === app.key;
-              return (
-                <li key={app.key}>
-                  <button
-                    type="button"
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => onNavigate({ view: 'app', appKey: app.key, path: '/' })}
-                    className={cn(
-                      'flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm transition-colors cursor-pointer focus-visible:outline-enamel-foreground [@media(pointer:coarse)]:min-h-11',
-                      isActive
-                        ? 'bg-enamel-active font-semibold text-enamel-foreground'
-                        : 'text-enamel-foreground/90 hover:bg-enamel-hover',
-                    )}
-                  >
-                    <AppIcon app={app} size="sm" className="border-enamel-muted/30" />
-                    <span className="min-w-0 flex-1 truncate">{app.manifest.name}</span>
-                    {app.state.status !== 'ready' ? (
-                      <span className="shrink-0 text-xs text-enamel-muted">
-                        {app.state.status === 'migrating'
-                          ? 'Updating'
-                          : app.state.status === 'failed'
-                            ? 'Error'
-                            : 'Blocked'}
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="px-2.5 py-2 text-sm text-enamel-muted">No apps installed.</p>
-        )}
-      </nav>
-
-      <div className="flex flex-col gap-0.5 border-t border-enamel-seam p-2">
-        {attentionCount > 0 ? (
-          <button
-            type="button"
-            aria-current={route.view === 'attention' ? 'page' : undefined}
-            onClick={() => onNavigate({ view: 'attention' })}
-            className={cn(
-              'flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left text-sm transition-colors cursor-pointer focus-visible:outline-enamel-foreground [@media(pointer:coarse)]:min-h-11',
-              route.view === 'attention'
-                ? 'bg-enamel-active font-semibold text-enamel-foreground'
-                : 'text-enamel-foreground hover:bg-enamel-hover',
-            )}
-          >
-            <span className="inline-flex items-center gap-2.5 truncate">
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">Needs attention</span>
-            </span>
-            <span className="font-mono text-xs tabular-nums">{attentionCount}</span>
-          </button>
-        ) : null}
-
-        <button
-          type="button"
-          aria-current={route.view === 'settings' ? 'page' : undefined}
-          onClick={() => onNavigate({ view: 'settings', tab: 'appearance' })}
-          className={cn(
-            'flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm transition-colors cursor-pointer focus-visible:outline-enamel-foreground [@media(pointer:coarse)]:min-h-11',
-            route.view === 'settings'
-              ? 'bg-enamel-active font-semibold text-enamel-foreground'
-              : 'text-enamel-foreground/90 hover:bg-enamel-hover',
-          )}
-        >
-          <Settings className="h-4 w-4 shrink-0 text-enamel-muted" aria-hidden="true" />
-          <span>Settings</span>
-        </button>
-      </div>
-    </div>
-  );
+  const activeApp = route.view === 'app' ? apps.find((a) => a.key === route.appKey) : undefined;
 
   const mobileTitle =
     route.view === 'app'
@@ -179,8 +115,26 @@ export function ShellLayout({
 
   return (
     <div className="flex min-h-dvh w-full bg-background text-foreground">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-r border-enamel-seam bg-enamel lg:block">
-        {navContent}
+      <aside
+        id={DESKTOP_SIDEBAR_ID}
+        data-collapsed={localCollapsed ? 'true' : 'false'}
+        className={cn(
+          'sticky top-0 hidden h-dvh shrink-0 overflow-hidden border-r border-enamel-seam bg-enamel transition-[width] duration-150 ease-out motion-reduce:transition-none lg:block',
+          localCollapsed ? 'w-14' : 'w-60',
+        )}
+      >
+        <SidebarNav
+          apps={apps}
+          route={route}
+          attentionCount={attentionCount}
+          collapsed={localCollapsed}
+          shortcutLabel={shortcutLabel}
+          toggleShortcutLabel={toggleShortcutLabel}
+          sidebarId={DESKTOP_SIDEBAR_ID}
+          onNavigate={onNavigate}
+          onOpenPalette={onOpenPalette}
+          onToggleCollapse={toggleCollapsed}
+        />
       </aside>
 
       {drawerOpen ? (
@@ -196,7 +150,17 @@ export function ShellLayout({
             aria-label="Navigation"
             className="relative z-10 h-dvh w-72 max-w-[85vw] border-r border-enamel-seam bg-enamel"
           >
-            {navContent}
+            <SidebarNav
+              apps={apps}
+              route={route}
+              attentionCount={attentionCount}
+              collapsed={false}
+              shortcutLabel={shortcutLabel}
+              toggleShortcutLabel={toggleShortcutLabel}
+              onNavigate={onNavigate}
+              onOpenPalette={onOpenPalette}
+              onCloseDrawer={() => setDrawerOpen(false)}
+            />
           </aside>
         </div>
       ) : null}

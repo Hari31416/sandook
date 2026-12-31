@@ -8,6 +8,7 @@ import { errorMessage } from './format';
 import { internalApps } from './internal-apps';
 import { createBrowserRouter } from './routing';
 import { createShellHooksController } from './shell-hooks';
+import { createSidebarController } from './sidebar';
 import './styles.css';
 import { createThemeController } from './theme';
 
@@ -17,6 +18,7 @@ async function start() {
 
   const router = createBrowserRouter();
   const theme = createThemeController();
+  const sidebar = createSidebarController();
   const hooksController = createShellHooksController(router, theme);
   const root = createRoot(container);
 
@@ -50,7 +52,13 @@ async function start() {
 
   root.render(
     <StrictMode>
-      <ShellApp core={core} router={router} theme={theme} hooksController={hooksController} />
+      <ShellApp
+        core={core}
+        router={router}
+        theme={theme}
+        sidebar={sidebar}
+        hooksController={hooksController}
+      />
       {devOverlay}
     </StrictMode>,
   );

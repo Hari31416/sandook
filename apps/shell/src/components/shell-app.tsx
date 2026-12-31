@@ -8,29 +8,40 @@ import type {
   Persistence,
 } from '@sandook/core';
 import { SdkError } from '@sandook/sdk';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../format';
 import type { Router } from '../routing';
 import type { ShellHooksController } from '../shell-hooks';
+import type { SidebarController } from '../sidebar';
 import type { ThemeController } from '../theme';
 import type { DroppedFileSet, ShellRoute, ThemePreference } from '../types';
 import { AppHost } from './app-host';
-import { CommandPalette } from './command-palette';
-import { DropOverlay, DroppedFilesDialog } from './drop-overlay';
+import { DropOverlay } from './drop-overlay';
 import { HooksDialogs } from './hooks-dialogs';
 import { LauncherView } from './launcher-view';
+import { LazySlot, useRetryableLazy } from './lazy-boundary';
 import { PersistenceBanner } from './persistence-banner';
 import { ShellLayout } from './shell-layout';
 
-const SettingsView = lazy(async () => {
+const loadSettingsView = async () => {
   const mod = await import('./settings-view');
   return { default: mod.SettingsView };
-});
+};
 
-const AttentionView = lazy(async () => {
+const loadAttentionView = async () => {
   const mod = await import('./attention-view');
   return { default: mod.AttentionView };
-});
+};
+
+const loadCommandPalette = async () => {
+  const mod = await import('./command-palette');
+  return { default: mod.CommandPalette };
+};
+
+const loadDroppedFilesDialog = async () => {
+  const mod = await import('./dropped-files-dialog');
+  return { default: mod.DroppedFilesDialog };
+};
 
 const WATCH_COALESCE_MS = 50;
 
@@ -38,11 +49,13 @@ export function ShellApp({
   core,
   router,
   theme,
+  sidebar,
   hooksController,
 }: {
   core: Core;
   router: Router;
   theme: ThemeController;
+  sidebar?: SidebarController | undefined;
   hooksController: ShellHooksController;
 }) {
   const [route, setRoute] = useState<ShellRoute>(() => router.current());
@@ -62,7 +75,65 @@ export function ShellApp({
   const [persistError, setPersistError] = useState<string | undefined>(undefined);
   const [persistDismissed, setPersistDismissed] = useState(false);
 
+  const [SettingsView, retrySettings] = useRetryableLazy(loadSettingsView);
+  const [AttentionView, retryAttention] = useRetryableLazy(loadAttentionView);
+  const [CommandPalette, retryPalette] = useRetryableLazy(loadCommandPalette);
+  const [DroppedFilesDialog, retryDropDialog] = useRetryableLazy(loadDroppedFilesDialog);
+
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteLoaded, setPaletteLoaded] = useState(false);
+  const [paletteReady, setPaletteReady] = useState(false);
+  const [paletteFailed, setPaletteFailed] = useState(false);
+  const [pendingQuery, setPendingQuery] = useState('');
+  const pendingQueryRef = useRef('');
+
+  const clearPendingQuery = useCallback(() => {
+    pendingQueryRef.current = '';
+    setPendingQuery('');
+  }, []);
+
+  const openPalette = useCallback(() => {
+    setPaletteFailed(false);
+    setPaletteLoaded(true);
+    setPaletteOpen(true);
+  }, []);
+
+  const handlePaletteOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) {
+        setPaletteFailed(false);
+        setPaletteLoaded(true);
+        setPaletteOpen(true);
+      } else {
+        setPaletteOpen(false);
+        clearPendingQuery();
+        if (paletteFailed) {
+          setPaletteFailed(false);
+          setPaletteLoaded(false);
+          retryPalette();
+        }
+      }
+    },
+    [clearPendingQuery, paletteFailed, retryPalette],
+  );
+
+  const handlePaletteError = useCallback(() => {
+    setPaletteFailed(true);
+    clearPendingQuery();
+  }, [clearPendingQuery]);
+
+  const handlePaletteRetry = useCallback(() => {
+    setPaletteFailed(false);
+    retryPalette();
+  }, [retryPalette]);
+
+  const takePendingQuery = useCallback(() => {
+    const captured = pendingQueryRef.current;
+    pendingQueryRef.current = '';
+    setPendingQuery('');
+    setPaletteReady(true);
+    return captured;
+  }, []);
 
   const dragDepth = useRef(0);
   const [draggingFiles, setDraggingFiles] = useState(false);
@@ -214,12 +285,51 @@ export function ShellApp({
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setPaletteOpen((open) => !open);
+        setPaletteOpen((open) => {
+          if (open) {
+            clearPendingQuery();
+            if (paletteFailed) {
+              setPaletteFailed(false);
+              setPaletteLoaded(false);
+              retryPalette();
+            }
+            return false;
+          }
+          setPaletteFailed(false);
+          setPaletteLoaded(true);
+          return true;
+        });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [clearPendingQuery, paletteFailed, retryPalette]);
+
+  useEffect(() => {
+    if (!paletteOpen || paletteReady || paletteFailed) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setPaletteOpen(false);
+        clearPendingQuery();
+        return;
+      }
+      if (event.key === 'Backspace') {
+        event.preventDefault();
+        pendingQueryRef.current = pendingQueryRef.current.slice(0, -1);
+        setPendingQuery(pendingQueryRef.current);
+        return;
+      }
+      if (event.key.length === 1) {
+        event.preventDefault();
+        pendingQueryRef.current += event.key;
+        setPendingQuery(pendingQueryRef.current);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [paletteOpen, paletteReady, paletteFailed, clearPendingQuery]);
 
   const runDroppedAction = useCallback(
     async (choice: ActionChoice) => {
@@ -351,8 +461,9 @@ export function ShellApp({
         apps={apps}
         route={route}
         attentionCount={attentionCount}
+        sidebar={sidebar}
         onNavigate={navigate}
-        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenPalette={openPalette}
         banner={
           showPersistenceBanner ? (
             <PersistenceBanner
@@ -374,8 +485,16 @@ export function ShellApp({
             onNavigate={navigate}
           />
         ) : route.view === 'settings' ? (
-          <Suspense
+          <LazySlot
+            message="Could not load Settings."
+            variant="inline"
+            resetKey={route.view}
             fallback={<p className="mx-auto max-w-3xl text-sm text-muted-foreground">Loading...</p>}
+            onRetry={retrySettings}
+            onDismiss={() => {
+              retrySettings();
+              navigate({ view: 'launcher' });
+            }}
           >
             <SettingsView
               core={core}
@@ -386,38 +505,88 @@ export function ShellApp({
               onChangeTheme={(pref) => theme.setPreference(pref)}
               onDataChanged={handleDataChanged}
             />
-          </Suspense>
+          </LazySlot>
         ) : route.view === 'attention' ? (
-          <Suspense
+          <LazySlot
+            message="Could not load Needs attention."
+            variant="inline"
+            resetKey={route.view}
             fallback={<p className="mx-auto max-w-3xl text-sm text-muted-foreground">Loading...</p>}
+            onRetry={retryAttention}
+            onDismiss={() => {
+              retryAttention();
+              navigate({ view: 'launcher' });
+            }}
           >
             <AttentionView conflicts={conflicts} held={held} onNavigate={navigate} />
-          </Suspense>
+          </LazySlot>
         ) : (
           <AppHost core={core} app={activeApp} onBack={() => navigate({ view: 'launcher' })} />
         )}
       </ShellLayout>
 
-      <CommandPalette
-        open={paletteOpen}
-        core={core}
-        apps={apps}
-        dropped={dropped}
-        onOpenChange={setPaletteOpen}
-        onNavigate={navigate}
-        onRunDroppedAction={(choice) => void runDroppedAction(choice)}
-      />
+      {paletteLoaded ? (
+        <LazySlot
+          message="Could not load search."
+          variant="overlay"
+          onRetry={handlePaletteRetry}
+          onDismiss={() => handlePaletteOpenChange(false)}
+          onError={handlePaletteError}
+          fallback={
+            paletteOpen ? (
+              <div
+                aria-busy="true"
+                className="fixed inset-0 z-50 bg-overlay"
+                onClick={() => handlePaletteOpenChange(false)}
+              >
+                <div
+                  className="mx-auto mt-[14vh] w-[calc(100%-2rem)] max-w-xl rounded-md border border-border-strong bg-card px-4 py-3 text-sm text-muted-foreground"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {pendingQuery || 'Loading search...'}
+                </div>
+              </div>
+            ) : null
+          }
+        >
+          <CommandPalette
+            open={paletteOpen}
+            core={core}
+            apps={apps}
+            dropped={dropped}
+            initialQuery={pendingQuery}
+            onTakePendingQuery={takePendingQuery}
+            onOpenChange={handlePaletteOpenChange}
+            onNavigate={navigate}
+            onRunDroppedAction={(choice) => void runDroppedAction(choice)}
+          />
+        </LazySlot>
+      ) : null}
 
       <DropOverlay active={draggingFiles} />
 
-      <DroppedFilesDialog
-        dropped={dropDialogOpen ? dropped : undefined}
-        choices={dropChoices}
-        loading={dropLoading}
-        error={dropError}
-        onRun={(choice) => void runDroppedAction(choice)}
-        onClose={() => setDropDialogOpen(false)}
-      />
+      {dropDialogOpen && dropped ? (
+        <LazySlot
+          message="Could not load this dialog."
+          variant="overlay"
+          resetKey={dropped.id}
+          fallback={null}
+          onRetry={retryDropDialog}
+          onDismiss={() => {
+            retryDropDialog();
+            setDropDialogOpen(false);
+          }}
+        >
+          <DroppedFilesDialog
+            dropped={dropped}
+            choices={dropChoices}
+            loading={dropLoading}
+            error={dropError}
+            onRun={(choice) => void runDroppedAction(choice)}
+            onClose={() => setDropDialogOpen(false)}
+          />
+        </LazySlot>
+      ) : null}
 
       <HooksDialogs core={core} apps={apps} controller={hooksController} />
     </>

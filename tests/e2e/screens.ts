@@ -69,7 +69,9 @@ export const habit = (frame: FrameLocator, name: string) =>
  * so a redraw cannot mix two states.
  */
 export function summary(frame: FrameLocator): Promise<string[]> {
-  return frame.getByRole('list', { name: 'Habits', exact: true }).evaluate((list) =>
+  // An empty list is hidden.
+  const habits = frame.getByRole('list', { name: 'Habits', exact: true, includeHidden: true });
+  return habits.evaluate((list) =>
     [...list.querySelectorAll('li')].map((item) => {
       const part = <T extends Element = HTMLElement>(selector: string) =>
         item.querySelector(selector) as T;
