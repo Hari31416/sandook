@@ -1,6 +1,6 @@
 # Sandook: plan
 
-Status: agreed, 2026-12-31. Milestones 0a and 0b are done. 0c is drafted in [contracts.md](contracts.md) and awaits review.
+Status: agreed, 2026-12-31. Milestone 0 is done. Now: [milestone 1](milestone-1.md).
 
 Sandook (संदूक) is a trunk where a household keeps its things.
 
@@ -159,8 +159,8 @@ The host must allow custom headers per path: COOP and COEP for multi-threaded WA
 apps/shell          the host app
 apps/<id>           one package per internal app
 packages/sdk        published types and client for app authors
-packages/core       registry, records, files, search, models, backup
-packages/sync       merge, transports
+packages/core       registry, records, merge, files, search, models, backup
+packages/sync       comparing devices, transports
 packages/ai         workers and model adapters
 packages/ui         shared components
 plugins/example     the sandboxed reference plugin
@@ -174,8 +174,8 @@ docs/
 | 0a | Spike: one OCR model and one small LFM model take turns in one tab | We know memory use and load time on a normal laptop |
 | 0b | Spike: a sandboxed plugin reads and writes a record over the message channel | We know the cost per call, and whether WASM and workers run inside the sandbox |
 | 0c | Contracts on paper: manifest, records, files, actions, merge | Notes, Scan and a habit tracker can all be described with no special cases |
-| 1 | Shell, registry, SDK, records, files, encrypted backup, Notes, example plugin | A note survives export, wiped storage and restore. The plugin works with only its granted permissions |
-| 2 | Sync: merge engine, file and WebRTC | Two devices edit offline and end up identical. Passes for Notes and the plugin with no app-specific sync code |
+| 1 | Shell, registry, SDK, records, merge engine, files, encrypted backup, Notes, example plugin | A note survives export, wiped storage and restore. The plugin works with only its granted permissions |
+| 2 | Sync: comparing devices, file and WebRTC transport | Two devices edit offline and end up identical. Passes for Notes and the plugin with no app-specific sync code |
 | 3 | Model manager, AI runtime, Scan | A scanned PDF becomes a note through "Send to..." |
 | 4 | Shared search, Ask, API key option | Scan, save, ask works offline from start to finish |
 | 5 | SDK docs, starter template, public release | Someone else builds a plugin from the docs alone |

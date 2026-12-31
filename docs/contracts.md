@@ -1,6 +1,6 @@
 # SDK contracts
 
-Status: draft for review, 2026-12-31. Covers the manifest, records, files, actions and merge. The AI contract is only sketched and gets fixed in milestone 3.
+Status: agreed, 2026-12-31. Change it here first, then in code. Covers the manifest, records, files, actions and merge. The AI contract is only sketched and gets fixed in milestone 3.
 
 Every part was checked against three apps: Notes, Scan and a habit tracker. See [Walkthrough](#walkthrough).
 
