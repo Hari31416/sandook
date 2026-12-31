@@ -8,3 +8,4 @@ dist/
 .run/
 logs/
 .cache/
+.pnpm-store/
