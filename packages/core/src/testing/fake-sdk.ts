@@ -7,7 +7,7 @@ import {
   type Sdk,
   type Write,
 } from '@sandook/sdk';
-import type { AppKey, Core, ShellHooks, StoredFile } from '../core.js';
+import type { AppInfo, Core, ShellHooks, StoredFile } from '../core.js';
 import type { SampleRecord } from './samples.js';
 
 export interface FakeStore {
@@ -22,7 +22,12 @@ export function fileInfo({ apps: _apps, ...info }: StoredFile): FileInfo {
 }
 
 /** Enough of an `Sdk` to render an app. No schema check, merge or limits. */
-export function fakeSdk(app: AppKey, store: FakeStore, core: Core, shell: ShellHooks): Sdk {
+export function fakeSdk(
+  { key: app, manifest }: Pick<AppInfo, 'key' | 'manifest'>,
+  store: FakeStore,
+  core: Core,
+  shell: ShellHooks,
+): Sdk {
   const watchers = new Set<{ collection: string; fn: (ids: string[]) => void }>();
   const find = (collection: string, id: string) =>
     store.records.find((r) => r.app === app && r.collection === collection && r.id === id);
@@ -41,6 +46,10 @@ export function fakeSdk(app: AppKey, store: FakeStore, core: Core, shell: ShellH
   function apply(write: Write) {
     const { collection, id } = write;
     const current = find(collection, id);
+    if (manifest.collections?.[collection]?.merge === 'keep-both' && current) {
+      if (write.op === 'update') throw new SdkError('invalid', 'update is refused on keep-both');
+      if (!write.base) throw new SdkError('stale');
+    }
     if ('base' in write && write.base && write.base !== String(current?.updatedAt)) {
       throw new SdkError('stale');
     }
@@ -150,6 +159,7 @@ export function fakeSdk(app: AppKey, store: FakeStore, core: Core, shell: ShellH
     },
     actions: {
       send: async (items) => {
+        for (const item of items) if (item.kind === 'file') reach(item.fileId);
         const choices = await core.actions.matching(items.map((item) => item.mime));
         const chosen = await shell.chooseAction({ from: app, items, choices });
         return chosen && core.actions.run(chosen.choice, items, chosen);
@@ -157,6 +167,9 @@ export function fakeSdk(app: AppKey, store: FakeStore, core: Core, shell: ShellH
     },
     search: {
       query: async (text, options) => {
+        if (options?.all && !manifest.permissions?.includes('search.all')) {
+          throw new SdkError('denied');
+        }
         const hits = await core.search(text);
         return hits.filter((hit) => options?.all || hit.app === app).slice(0, options?.limit);
       },

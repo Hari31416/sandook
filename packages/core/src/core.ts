@@ -22,6 +22,8 @@ export type CreateCore = (options: CoreOptions) => Promise<Core>;
 export interface CoreOptions {
   apps: InternalApp[];
   shell: ShellHooks;
+  /** Where the plugin frame document is served, which depends on the build. */
+  frameUrl?: string;
 }
 
 export interface InternalApp {

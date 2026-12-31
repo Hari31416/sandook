@@ -38,6 +38,7 @@ export function fakeFiles({ store, gate, nextId }: FakeContext): Core['files'] {
     },
     deleteUnused: async (ids) => {
       await gate();
+      if (ids.some((id) => !store.files.some((f) => f.id === id))) throw new SdkError('not-found');
       if (store.files.some((f) => ids.includes(f.id) && f.apps.length > 0)) {
         throw new SdkError('denied', 'A file is still in use.');
       }

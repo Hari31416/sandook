@@ -43,6 +43,10 @@ export function fakePlugins({
     offerInstall: async (url) => {
       await installGate();
       if (!URL.canParse(url)) throw new SdkError('invalid', 'Enter the URL of a manifest.');
+      const { protocol, hostname } = new URL(url);
+      if (protocol !== 'https:' && !(protocol === 'http:' && hostname === 'localhost')) {
+        throw new SdkError('invalid', 'A plugin is installed from an https address.');
+      }
       if (apps.some((a) => a.key === url)) throw new SdkError('invalid', 'Already installed.');
       const manifest: Manifest = {
         manifest: 1,

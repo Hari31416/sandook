@@ -3,8 +3,15 @@ import type { Changes } from './changes.js';
 import type { CoreDb, Row } from './records/db.js';
 import { TOP } from './records/db.js';
 
-/** Runs one step of an app's migration: `data` at the version before `version`, to `version`. */
-export type Migrator = (collection: string, version: number, data: Json) => Json | Promise<Json>;
+/**
+ * Runs one step of an app's migration on a list: each item is at the version before `version`, and
+ * the results, one per item and in order, are at `version`.
+ */
+export type Migrator = (
+  collection: string,
+  version: number,
+  data: Json[],
+) => Json[] | Promise<Json[]>;
 
 /** What core knows about an installed app. The manifest is already validated. */
 export interface Registration {

@@ -3,6 +3,7 @@
 import { Dexie, type Table } from 'dexie';
 import type { State } from '../merge/state.js';
 import type { HeldRecord } from '../core.js';
+import type { InstalledPlugin, PluginFiles } from '../plugins/store.js';
 
 /** `[rank, value]`, so that null, booleans, numbers and strings can all be index keys. */
 export type IndexValue = [number, number | string];
@@ -55,6 +56,10 @@ export type CoreDb = Dexie & {
   records: Table<Row, [string, string, string]>;
   held: Table<HeldRow, number>;
   meta: Table<MetaRow, string>;
+  plugins: Table<InstalledPlugin, string>;
+  pluginFiles: Table<{ key: string; files: PluginFiles }, string>;
+  /** Settings and notes of this device. A restore that replaces the data leaves them alone. */
+  local: Table<MetaRow, string>;
 };
 
 export function openDb(name: string): CoreDb {
@@ -63,6 +68,9 @@ export function openDb(name: string): CoreDb {
     records: '[app+collection+id], *keys, unchecked, conflict, [app+bytes]',
     held: '++seq, [app+collection+id]',
     meta: 'key',
+    plugins: 'key',
+    pluginFiles: 'key',
+    local: 'key',
   });
   return db;
 }

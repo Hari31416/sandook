@@ -9,7 +9,7 @@ import { isRecordState } from '../merge/shape.js';
 import type { RecordState } from '../merge/state.js';
 import { view } from '../merge/view.js';
 import { commit, type AppOutcome, type Outcome } from './commit.js';
-import { prepare, type Prepared } from './prepare.js';
+import { prepareAll, type Prepared } from './prepare.js';
 
 /** Far above a real state, which holds a few records' worth of data at most. */
 const MAX_STATE_BYTES = 64 * 1024 * 1024;
@@ -39,8 +39,7 @@ export async function applyStates(
     if (!isRecordState(copy)) throw new SdkError('invalid', 'this is not a record state');
     return copy;
   });
-  const prepared: Prepared[] = [];
-  for (const state of states) prepared.push(await prepare(context, state));
+  const prepared = await prepareAll(context, states);
 
   const { db } = context;
   const mode = dryRun ? 'r' : 'rw';

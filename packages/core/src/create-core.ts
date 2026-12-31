@@ -1,0 +1,207 @@
+// The real core: wiring only. The logic is in the modules this puts together.
+import { SdkError } from '@sandook/sdk';
+import { createActions } from './app/actions.js';
+import { createMoves } from './app/moves.js';
+import { createRegistry } from './app/registry.js';
+import { createTopics } from './app/topics.js';
+import { createBackup } from './backup/backup.js';
+import type { Kdf } from './backup/format.js';
+import { CORE_APP } from './core-data.js';
+import type { AppInfo, Core, CoreOptions, CreateCore } from './core.js';
+import { contentStore, opfsRoot } from './files/content.js';
+import { createFiles, fileLocks } from './files/files.js';
+import { durablePluginStore } from './plugin-store.js';
+import type { Fetch } from './plugins/download.js';
+import { FRAME_PATH } from './plugins/headers.js';
+import { createPlugins } from './plugins/plugins.js';
+import { enforceQuota } from './quota.js';
+import { createStorage, type Manager } from './storage.js';
+import { createRecordStore } from './store.js';
+
+/** What the browser provides, so tests can provide it instead. */
+export interface Environment {
+  /** Names the database, the locks and the tab channels. */
+  name: string;
+  root: () => Promise<FileSystemDirectoryHandle>;
+  locks: LockManager;
+  frameUrl: string;
+  storage?: Manager;
+  contained?: () => Promise<boolean>;
+  fetch?: Fetch;
+  kdf?: Kdf;
+}
+
+export async function composeCore(
+  { apps: internal, shell }: Omit<CoreOptions, 'frameUrl'>,
+  env: Environment,
+): Promise<{ core: Core; close(): void }> {
+  const { name, locks, frameUrl } = env;
+  const store = await createRecordStore({ name });
+  const content = contentStore(env.root, locks, name);
+  const contentLocks = fileLocks(locks, name);
+  const files = createFiles({ store, content, locks: contentLocks, shell });
+  enforceQuota(store, files, shell);
+  const pluginStore = durablePluginStore(store.db);
+  const moves = createMoves({ plugins: pluginStore, store, files, locks, name });
+  const topics = createTopics(name);
+
+  async function clearData(app: string) {
+    await store.clearApp(app);
+    await files.clearApp(app);
+    topics.emit('records', 'files', 'storage');
+  }
+
+  /** After the set of plugins may have changed. */
+  async function reload(options?: { retryFailed: boolean }) {
+    await registry.sync(options);
+    topics.emit('apps', 'storage');
+  }
+  const changed = () => {
+    topics.tellOtherTabs();
+    void reload().catch((error: unknown) => console.error(error));
+  };
+
+  const plugins = createPlugins({
+    store: pluginStore,
+    sdk: async (key) => actions.sdk(key),
+    moveData: moves.move,
+    deleteData: clearData,
+    changed,
+    frameUrl,
+    ...(env.contained && { contained: env.contained }),
+    ...(env.fetch && { fetch: env.fetch }),
+  });
+  const registry = createRegistry({
+    apps: internal,
+    store,
+    plugins: pluginStore,
+    migratePlugin: plugins.migrate,
+    changed: () => topics.emit('apps'),
+  });
+
+  async function list(): Promise<AppInfo[]> {
+    const installed = (await plugins.list()).map((app): AppInfo => {
+      const state = registry.find(app.key)?.state ?? { status: 'migrating' };
+      return app.state.status === 'unsupported' ? app : { ...app, state };
+    });
+    return [...registry.internal(), ...installed];
+  }
+
+  const actions = createActions({
+    apps: registry,
+    list,
+    store,
+    files,
+    plugins,
+    shell,
+  });
+
+  // Apps whose registration failed are installed too.
+  const named = { ...store, installed: registry.installed };
+  const backup = createBackup({
+    store: named,
+    content,
+    locks: contentLocks,
+    files,
+    plugins: pluginStore,
+    ...(env.kdf && { kdf: env.kdf }),
+  });
+  const storage = createStorage(named, files, env.storage);
+
+  await moves.recover();
+  await registry.sync();
+  topics.onOtherTab(() => void reload().catch((error: unknown) => console.error(error)));
+  const unsubscribe = store.subscribe(({ app }) =>
+    topics.emit(app === CORE_APP ? 'files' : 'records', 'storage'),
+  );
+  // Not awaited: another tab's export can hold it back.
+  void files.collectGarbage().catch((error: unknown) => console.error(error));
+
+  const core: Core = {
+    apps: {
+      list,
+      sdk: async (key) => {
+        await registry.ready(key);
+        return actions.sdk(key);
+      },
+      loadUi: async (key) => {
+        const { internal: app } = await registry.ready(key);
+        if (!app?.loadUi) throw new SdkError('not-found', 'this app has no screen to load');
+        return app.loadUi();
+      },
+      mountPlugin: async (key, container) => {
+        if ((await registry.ready(key)).internal) {
+          throw new SdkError('not-found', 'this is not a plugin');
+        }
+        return plugins.mount(key, container);
+      },
+      // Any key: data can outlast its app.
+      clearData,
+    },
+    plugins: {
+      ...plugins.plugins,
+      // These resolve once the change can be used.
+      accept: async (offer) => {
+        const key = await plugins.plugins.accept(offer);
+        await registry.sync();
+        return key;
+      },
+      remove: async (key, options) => {
+        await plugins.plugins.remove(key, options);
+        await registry.sync();
+      },
+    },
+    actions: actions.actions,
+    files: {
+      ...files.core,
+      deleteUnused: async (ids) => {
+        await files.core.deleteUnused(ids);
+        topics.emit('files', 'storage');
+      },
+    },
+    storage: {
+      ...storage,
+      requestPersistence: async () => {
+        const result = await storage.requestPersistence();
+        topics.emit('storage');
+        return result;
+      },
+    },
+    backup: {
+      ...backup,
+      restore: async (preview) => {
+        try {
+          await backup.restore(preview);
+        } finally {
+          // Also after a failure, which may have restored part of it.
+          topics.tellOtherTabs();
+          await reload({ retryFailed: true });
+          topics.emit('records', 'files');
+        }
+      },
+    },
+    conflicts: () => store.conflicts(),
+    held: () => store.held(),
+    search: (text, options) => store.search(text, options),
+    watch: topics.watch,
+  };
+
+  return {
+    core,
+    close: () => {
+      unsubscribe();
+      topics.close();
+      store.close();
+    },
+  };
+}
+
+export const createCore: CreateCore = async (options) => {
+  const { core } = await composeCore(options, {
+    name: 'sandook',
+    root: opfsRoot,
+    locks: navigator.locks,
+    frameUrl: new URL(options.frameUrl ?? FRAME_PATH, location.href).href,
+  });
+  return core;
+};

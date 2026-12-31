@@ -2,21 +2,38 @@
 // database, so it runs before the transaction (a migration may be async).
 import type { Collection } from '@sandook/sdk';
 import { clockTime, MAX_AHEAD_MS, parseClock } from '../clock.js';
-import type { Context, Registration } from '../context.js';
+import type { Context } from '../context.js';
 import type { HeldRecord } from '../core.js';
 import { byteLength, own } from '../json.js';
 import { MAX_RECORD_BYTES } from '../limits.js';
 import { maxClock, type RecordState, type State } from '../merge/state.js';
 import { allData } from '../merge/view.js';
 import { checkSchema } from '../schema-check.js';
-import { migrateState } from './migrate-state.js';
+import { migrateStates, type Migrations } from './migrate-state.js';
 
 export type HeldReason = HeldRecord['reason'];
 
 export type Prepared = RecordState &
   ({ held: HeldReason } | { held?: undefined; checked: boolean });
 
-export async function prepare(context: Context, input: RecordState): Promise<Prepared> {
+/** Migrations run first and together, one list per app and collection. */
+export async function prepareAll(context: Context, inputs: RecordState[]): Promise<Prepared[]> {
+  const apps = new Map<string, RecordState[]>();
+  for (const input of inputs) {
+    const list = apps.get(input.app) ?? [];
+    apps.set(input.app, list);
+    list.push(input);
+  }
+  const migrations: Migrations = new Map();
+  for (const [app, list] of apps) {
+    const registration = context.apps.get(app);
+    if (!registration) continue;
+    for (const [from, to] of await migrateStates(registration, list)) migrations.set(from, to);
+  }
+  return inputs.map((input) => prepare(context, input, migrations));
+}
+
+function prepare(context: Context, input: RecordState, migrations: Migrations): Prepared {
   const { app, collection, state } = input;
   const hold = (held: HeldReason): Prepared => ({ ...input, held });
 
@@ -34,30 +51,29 @@ export async function prepare(context: Context, input: RecordState): Promise<Pre
 
   const registration = context.apps.get(app);
   const spec = registration && own(registration.collections, collection);
-  if (!registration || !spec) return { ...input, checked: false };
-  const checked = await checkState(registration, collection, spec, state);
+  if (!spec) return { ...input, checked: false };
+  const checked = checkState(spec, state, migrations);
   return 'held' in checked ? hold(checked.held) : { ...input, ...checked, checked: true };
 }
 
-/** Migrates a state to the installed version and validates it. */
-export async function checkState(
-  registration: Registration,
-  collection: string,
+/** Takes the state's migration to the installed version, and validates the result. */
+export function checkState(
   spec: Collection,
   state: State,
+  migrations: Migrations,
   validate = true,
-): Promise<{ state: State } | { held: HeldReason }> {
+): { state: State } | { held: HeldReason } {
   if (state.schema > spec.version) {
     return { held: { kind: 'newer-version', version: state.schema } };
   }
   const invalid = (problems: string[]) => ({ held: { kind: 'invalid' as const, problems } });
   let next = state;
   if (state.schema < spec.version) {
-    try {
-      next = await migrateState(registration, collection, spec, state);
-    } catch (error) {
-      return invalid([`migration failed: ${error instanceof Error ? error.message : 'error'}`]);
+    const migrated = migrations.get(state);
+    if (!migrated || migrated instanceof Error) {
+      return invalid([`migration failed: ${migrated?.message ?? 'error'}`]);
     }
+    next = migrated;
   } else if (state.merge !== spec.merge) {
     return invalid(['record: stored with another merge strategy']);
   }

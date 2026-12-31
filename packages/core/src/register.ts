@@ -1,6 +1,7 @@
 // Brings an app's stored records up to its installed version: migrates them, folds the states kept
 // for other versions, checks what arrived while it was not installed, and rebuilds indexes.
 import { SdkError } from '@sandook/sdk';
+import { migrateStates, type Migrations } from './apply/migrate-state.js';
 import { checkState, type HeldReason } from './apply/prepare.js';
 import { retryHeld } from './apply/retry.js';
 import { Changed } from './changes.js';
@@ -49,8 +50,11 @@ async function fold(
   // Migrations run outside the transaction, so check that nothing moved and retry if it did.
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const rows = await query().toArray();
-    const plan: Plan[] = [];
-    for (const row of rows) plan.push(await planRow(registration, row));
+    const migrations = await migrateStates(
+      registration,
+      rows.flatMap((row) => rowStates(row).map((state) => ({ ...row, state }))),
+    );
+    const plan = rows.map((row) => planRow(registration, row, migrations));
     const read = new Set(rows.map(snapshot));
 
     const changed = await db.transaction('rw', db.records, db.held, db.meta, async () => {
@@ -96,7 +100,7 @@ interface Plan {
   unchecked: boolean;
 }
 
-async function planRow(registration: Registration, row: Row): Promise<Plan> {
+function planRow(registration: Registration, row: Row, migrations: Migrations): Plan {
   const spec = own(registration.collections, row.collection);
   const keep = {
     row,
@@ -115,7 +119,7 @@ async function planRow(registration: Registration, row: Row): Promise<Plan> {
   for (const state of rowStates(row)) {
     const trusted = state === row.state && row.checked === true;
     // A state checked earlier is only checked again if it has to be migrated.
-    const result = await checkState(registration, row.collection, spec, state, !trusted);
+    const result = checkState(spec, state, migrations, !trusted);
     if (!('held' in result)) folded = mergeStates(folded, result.state);
     else if (!trusted || result.held.kind === 'newer-version') {
       held.push({ state, reason: result.held });

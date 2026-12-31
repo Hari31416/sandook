@@ -21,7 +21,7 @@ function manifest(
   return { manifest: 1, sdk: 1, id, name, version: '0.1.0', ...rest };
 }
 
-function titled(route: string, merge: 'latest' | 'keep-both') {
+function titled(route: string, merge: 'latest' | 'latest-per-field' | 'keep-both') {
   return {
     version: 1,
     merge,
@@ -42,7 +42,11 @@ const apps: AppInfo[] = [
     manifest: manifest('journal', 'Journal', {
       description: 'Short written entries',
       entry: { ui: 'ui.js', logic: 'logic.js' },
-      collections: { entries: titled('/entry/{id}', 'keep-both') },
+      permissions: ['search.all'],
+      collections: {
+        entries: titled('/entry/{id}', 'latest-per-field'),
+        drafts: titled('/draft/{id}', 'keep-both'),
+      },
       actions: [{ id: 'create', title: 'New entry from text', accepts: ['text/plain'] }],
     }),
   },

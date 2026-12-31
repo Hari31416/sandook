@@ -69,11 +69,12 @@ export async function exportStates(context: Context, app?: string): Promise<Reco
 /** Storage starts over, so it gets a new device ID. */
 export async function wipe(context: Context): Promise<void> {
   const { db } = context;
-  const changed = await db.transaction('rw', db.records, db.held, db.meta, async () => {
+  const tables = [db.records, db.held, db.meta, db.plugins, db.pluginFiles, db.local];
+  const changed = await db.transaction('rw', tables, async () => {
     const marks = new Changed();
     await db.records.each((row) => marks.add(row.app, row.collection, row.id));
     await db.held.each((row) => marks.add(row.app, row.collection));
-    await Promise.all([db.records.clear(), db.held.clear(), db.meta.clear()]);
+    await Promise.all(tables.map((table) => table.clear()));
     await db.meta.add({ key: 'device', value: context.newId() });
     return marks.list();
   });

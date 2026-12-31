@@ -2,6 +2,7 @@
 // through the store.
 import type { Collection, Json } from '@sandook/sdk';
 import { describe, expect, it, vi } from 'vitest';
+import { migrateStates } from '../src/apply/migrate-state.js';
 import { MAX_AHEAD_MS } from '../src/clock.js';
 import type { RecordStore, Registration } from '../src/store.js';
 import { APP, collection, data, defaults, NOW, openStore, registration, send } from './helpers.js';
@@ -294,10 +295,11 @@ function version2(merge: Collection['merge'] = 'latest-per-field'): Registration
   return {
     name: 'Sample',
     collections: { ...defaults(), fields: upgraded },
-    migrate: async (_collection, _version, old) => {
-      const { title, ...rest } = old as Record<string, Json>;
-      return { ...rest, name: title as string };
-    },
+    migrate: async (_collection, _version, list) =>
+      list.map((old) => {
+        const { title, ...rest } = old as Record<string, Json>;
+        return { ...rest, name: title as string };
+      }),
   };
 }
 
@@ -375,17 +377,63 @@ describe('Schema changes', () => {
     const before = await store.exportStates();
     const failing: Registration = {
       ...version2(),
-      migrate: (_c, _v, old) => {
-        const { title } = old as { title: string };
-        if (title === 'two') throw new Error('broken');
-        return { name: title };
-      },
+      migrate: (_c, _v, list) =>
+        list.map((old) => {
+          const { title } = old as { title: string };
+          if (title === 'two') throw new Error('broken');
+          return { name: title };
+        }),
     };
     await expect(store.register(APP, failing)).rejects.toMatchObject({ code: 'invalid' });
     expect(await store.exportStates()).toEqual(before);
     expect(await store.held()).toEqual([]);
     await store.register(APP, registration());
     expect(await get(store, 'fields', '1')).toEqual(data('one'));
+  });
+
+  it('gives up on a migration that fails for every record without trying each one', async () => {
+    const spec = collection('latest', { version: 2 });
+    const migrate = vi.fn(() => {
+      throw new Error('broken');
+    });
+    const items = Array.from({ length: 2000 }, (_, i) => ({
+      collection: 'plain',
+      state: { schema: 1, merge: 'latest' as const, clock: `${i}`, data: { title: 'a' } },
+    }));
+    const results = await migrateStates(
+      { name: 'x', collections: { plain: spec }, migrate },
+      items,
+    );
+    expect(results.size).toBe(2000);
+    expect([...results.values()].every((result) => result instanceof Error)).toBe(true);
+    expect(migrate.mock.calls.length).toBeLessThan(200);
+  });
+
+  it('migrates in one call, and narrows a failing list down to the record at fault', async () => {
+    const source = await openStore();
+    for (const id of ['1', '2', '3', '4']) await source.records(APP).put('fields', id, data(id));
+    // Never validated on this device, so the bad one is held and does not stop the others.
+    const target = await openStore({ register: false });
+    await send(source, target);
+    const sizes: number[] = [];
+    await target.register(APP, {
+      ...version2(),
+      migrate: (_c, _v, list) => {
+        sizes.push(list.length);
+        return list.map((old) => {
+          const { title } = old as { title: string };
+          if (title === '3') throw new Error('broken');
+          return { name: title };
+        });
+      },
+    });
+    expect(sizes[0]).toBe(4);
+    expect((await target.records(APP).list('fields')).items.map((each) => each.id)).toEqual([
+      '1',
+      '2',
+      '4',
+    ]);
+    expect(await target.held()).toMatchObject([{ id: '3', reason: { kind: 'invalid' } }]);
   });
 
   it('treats a change of merge strategy as a breaking change', async () => {

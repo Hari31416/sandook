@@ -59,6 +59,8 @@ type JsonSchema = Record<string, unknown>
 
 **Install.** The manifest URL is https, or http on localhost, and its server must send CORS headers. Files sit in the manifest's folder. A redirect to another site is refused. Entry files are at most 10 MB and an icon 256 KB. An offer to install, update or move expires after 10 minutes. A move must keep the same `id`.
 
+**Files between apps.** An app can send, and an action can return, only files it can reach itself. A file ID alone gives no access.
+
 **Schemas** use a small part of JSON Schema: objects, arrays, strings, numbers, integers, booleans, `null`, `enum`, `anyOf`, lengths and ranges. No `$ref`, and no `pattern`, because a hostile regular expression can hang the core. A record is always an object.
 
 Authors can write Zod and generate the JSON, so two things Zod emits are accepted: lists of types and `const`. `additionalProperties: false` is accepted but ignored, because core keeps fields it does not know. `z.record`, discriminated unions and `.default()` produce keywords outside the subset and are refused.
@@ -241,6 +243,7 @@ A breaking change raises `version` and adds a migration.
 - It does not change any clock.
 - After a rename, the new field takes the record's highest clock. If two devices edited different fields before migrating, one edit can lose. Prefer adding fields.
 - Records from a newer version are held until this device updates the app.
+- A plugin's migration runs in the sandbox on lists of up to 500 records. When a list fails, it is halved to find the bad record, and core gives up after 50 in one collection.
 - The old records stay until the whole migration succeeds. If one fails, the app does not open and nothing changes. Records that this device never validated, such as ones restored before the app was installed, are held instead, so one bad record in a backup cannot lock the app.
 - Changing `merge` counts as a breaking change, and is best avoided. Edits made on the old version at the same time as the update can lose, or show up as a conflict.
 

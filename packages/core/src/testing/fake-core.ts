@@ -99,7 +99,7 @@ export function createFakeCore(
       },
       sdk: async (key) => {
         await gate();
-        return fakeSdk(app(key).key, store, core, shell);
+        return fakeSdk(app(key), store, core, shell);
       },
       loadUi: async (key) => {
         await gate();
@@ -125,7 +125,7 @@ export function createFakeCore(
       },
       clearData: async (key) => {
         await gate();
-        deleteData(app(key).key);
+        deleteData(key);
         changed('files', 'storage', 'records');
       },
     },
@@ -143,7 +143,10 @@ export function createFakeCore(
         try {
           await gate();
           if (options?.signal?.aborted) throw new SdkError('cancelled');
-          const target = app(choice.app).key;
+          const { key: target, manifest } = app(choice.app);
+          if (!manifest.actions?.some((action) => action.id === choice.action.id)) {
+            throw new SdkError('not-found');
+          }
           for (const item of items) {
             if (item.kind !== 'file') continue;
             const found = store.files.find((f) => f.id === item.fileId);

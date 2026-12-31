@@ -4,7 +4,7 @@
 // runs ahead. Devices exchange states in random pairs.
 import type { Collection, MergeStrategy } from '@sandook/sdk';
 import { describe, expect, it } from 'vitest';
-import { migrateState } from '../src/apply/migrate-state.js';
+import { migrateStates } from '../src/apply/migrate-state.js';
 import { clockTime, latestClock, MAX_AHEAD_MS, nextClock } from '../src/clock.js';
 import type { Registration } from '../src/context.js';
 import { canonical, type JsonObject } from '../src/json.js';
@@ -26,12 +26,20 @@ const registration: Registration = {
   name: 'Sample',
   collections: {},
   // Version 2 renames `a` to `name` and drops `c`. Version 3 only changes the strategy.
-  migrate: (_collection, version, data) => {
-    if (version !== 2) return data;
-    const { a, c: _c, ...rest } = data as JsonObject;
-    return { ...rest, ...(a !== undefined && { name: a }) };
-  },
+  migrate: (_collection, version, list) =>
+    list.map((data) => {
+      if (version !== 2) return data;
+      const { a, c: _c, ...rest } = data as JsonObject;
+      return { ...rest, ...(a !== undefined && { name: a }) };
+    }),
 };
+
+async function migrateOne(spec: Collection, state: State): Promise<State> {
+  const one = { ...registration, collections: { sample: spec } };
+  const result = (await migrateStates(one, [{ collection: 'sample', state }])).get(state);
+  if (result === undefined || result instanceof Error) throw result ?? new Error('not migrated');
+  return result;
+}
 
 interface Device {
   /** Undefined: the app is not installed. */
@@ -76,9 +84,7 @@ async function run(from: MergeStrategy, to: MergeStrategy, seed: number, join: J
   let now = 1_000_000_000;
 
   const migrate = (state: State, version: number) =>
-    state.schema < version
-      ? migrateState(registration, 'sample', spec(version), state)
-      : Promise.resolve(state);
+    state.schema < version ? migrateOne(spec(version), state) : Promise.resolve(state);
 
   const receive = async (device: Device, state: State) => {
     if (clockTime(maxClock(state)) > now + device.skew + MAX_AHEAD_MS) {
@@ -293,12 +299,7 @@ describe('merge ties', () => {
     ),
   });
   const renamed = (state: State) =>
-    migrateState(
-      registration,
-      'sample',
-      { version: 2, merge: 'latest-per-field', schema: {} },
-      state,
-    );
+    migrateOne({ version: 2, merge: 'latest-per-field', schema: {} }, state);
 
   it('settles a rename made on two devices from different edits, in either order', async () => {
     // Both records have the same highest clock, so the renamed field ties.
