@@ -38,9 +38,12 @@ async function startup(ready: (page: Page) => Promise<void>): Promise<string[]> 
 const SHELL_ONLY = ['/', '/assets/index.js', '/assets/index.css'];
 
 it('downloads only the shell on a new device', async () => {
-  const asked = await startup((page) =>
-    shown(page.getByRole('heading', { name: 'Your trunk is empty' })),
-  );
+  const asked = await startup(async (page) => {
+    await shown(page.getByRole('heading', { name: 'Apps' }));
+    await shown(
+      page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Notes' }),
+    );
+  });
   expect(asked.sort()).toEqual([...SHELL_ONLY].sort());
   expect(chrome.errors).toEqual([]);
 });

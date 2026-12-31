@@ -182,14 +182,17 @@ describe('the example plugin', () => {
 
   it('can be removed and its data kept for later', async () => {
     await remove('keep');
-    // 4 habits, 3 checks.
-    expect(await storedData(page)).toEqual([expect.stringContaining('Not installed7 records')]);
+    // 4 habits, 3 checks, alongside built-in Notes with no records.
+    expect(await storedData(page)).toEqual([
+      'NotesNo records',
+      expect.stringContaining('Not installed7 records'),
+    ]);
     await expectHabits(await reinstall(), DATA);
   });
 
   it('can be removed with its data', async () => {
     await remove('delete');
-    expect(await storedData(page)).toEqual([]);
+    expect(await storedData(page)).toEqual(['NotesNo records']);
     const frame = await reinstall();
     await shown(frame.getByText('No habits yet.', { exact: false }));
     await expectHabits(frame, []);

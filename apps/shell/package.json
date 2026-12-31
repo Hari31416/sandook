@@ -15,6 +15,7 @@
     "@fontsource/ibm-plex-mono": "5.3.2",
     "@fontsource/mukta": "5.3.1",
     "@sandook/core": "workspace:*",
+    "@sandook/notes": "workspace:*",
     "@sandook/sdk": "workspace:*",
     "@sandook/ui": "workspace:*",
     "lucide-react": "1.94.0",

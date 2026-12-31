@@ -84,9 +84,12 @@ describe('a restore cut short', () => {
       );
 
       const next = await chrome.open();
-      // All of the old records or all of the new. The plugin's code is saved after them, so here the
-      // records can be listed under an app that is not installed yet.
-      const data = (await storedData(next)).map((row) => /\d+ records?$/.exec(row)?.[0]);
+      // All of the old records or all of the new, alongside built-in Notes with no records.
+      const rows = await storedData(next);
+      expect(rows, `after write ${writes}`).toContain('NotesNo records');
+      const data = rows
+        .filter((row) => row !== 'NotesNo records')
+        .map((row) => /\d+ records?$/.exec(row)?.[0]);
       expect([before, ['3 records']], `after write ${writes}`).toContainEqual(data);
       // Doing it again finishes the job.
       await restore(next, file, mode);

@@ -66,8 +66,8 @@ it('leaves one plugin with all its data, wherever it was cut', async () => {
     const now = (await installed(next).locator('p.font-mono').textContent()) ?? '';
     expect([url, target], `where it is after write ${writes}`).toContain(now);
     url = now;
-    // One habit and one check, all under the installed plugin.
-    expect(await storedData(next)).toEqual(['Habits2 records']);
+    // One habit and one check, all under the installed plugin, alongside built-in Notes.
+    expect(await storedData(next)).toEqual(['NotesNo records', 'Habits2 records']);
     await expectHabits(await openHabits(next), DATA);
     await goTo(next, 'Appearance');
     await next.close();

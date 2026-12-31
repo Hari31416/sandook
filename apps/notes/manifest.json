@@ -1,0 +1,65 @@
+{
+  "manifest": 1,
+  "id": "notes",
+  "name": "Notes",
+  "version": "0.1.0",
+  "sdk": 1,
+  "entry": {
+    "ui": "ui.js",
+    "logic": "logic.js"
+  },
+  "collections": {
+    "notes": {
+      "version": 1,
+      "merge": "keep-both",
+      "indexes": ["createdAt"],
+      "schema": {
+        "type": "object",
+        "required": ["title", "body", "createdAt"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "search": {
+        "title": "title",
+        "text": ["body"],
+        "route": "/note/{id}"
+      }
+    },
+    "view": {
+      "version": 1,
+      "merge": "latest",
+      "sync": false,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lastOpened": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "id": "create",
+      "title": "New note from text",
+      "accepts": ["text/markdown", "text/plain"]
+    }
+  ]
+}

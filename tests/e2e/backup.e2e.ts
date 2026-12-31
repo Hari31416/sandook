@@ -61,12 +61,13 @@ it('restores the same plugin and data after the site is wiped', async () => {
   await author.close();
   await wipe(chrome.context, shell.origin);
   page = await chrome.open();
-  await shown(page.getByRole('heading', { name: 'Your trunk is empty' }));
+  await shown(page.getByRole('heading', { name: 'Apps' }));
+  expect(await storedData(page)).toEqual(['NotesNo records']);
 
   await previewRestore(page, file, 'Merge', 'not the passphrase');
   await shown(page.getByText('Wrong passphrase.'));
   expect(await applyButton(page).count()).toBe(0);
-  expect(await storedData(page)).toEqual([]);
+  expect(await storedData(page)).toEqual(['NotesNo records']);
   await goTo(page, 'Plugins');
   await shown(page.getByText('No external plugins installed.'));
 

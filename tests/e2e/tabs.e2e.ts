@@ -33,7 +33,7 @@ afterAll(async () => {
 it('shows in one tab what changes in the other', async () => {
   const one = await chrome.open();
   const two = await chrome.open();
-  await shown(two.getByRole('heading', { name: 'Your trunk is empty' }));
+  await shown(two.getByRole('heading', { name: 'Apps' }));
 
   await install(one, await author.publish('habits'));
   await shown(navApp(two));
