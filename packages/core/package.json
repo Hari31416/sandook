@@ -13,6 +13,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@sandook/sdk": "workspace:*"
+    "@sandook/sdk": "workspace:*",
+    "dexie": "4.4.7"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.9"
   }
 }

@@ -130,11 +130,15 @@ type Write =
 
 **`base`.** If given, the write fails with `stale` when the record changed since it was read. `keep-both` collections require it for any existing record, so a second tab cannot silently replace text.
 
+The `base` from `get` covers only the version it returned. The one from `versions` covers them all.
+
 **`update`** changes top-level fields. It is refused on `keep-both`.
 
 **`batch`** is all or nothing on this device, across the app's own collections. Sync does not keep that grouping: another device can briefly see part of a batch.
 
 **Counters.** Two devices adding 1 to the same number lose one of them. Store each event as a record and add them up.
+
+**Missing fields.** `list` with an `index` leaves out records that do not have that field.
 
 **`watch`** also fires for changes that arrive by sync or from another tab.
 
@@ -201,7 +205,7 @@ Every write gets a **clock**: time in milliseconds, a counter and the device ID,
 | Strategy | Stored state | Merge |
 |---|---|---|
 | `latest` | clock, and data or "deleted" | Higher clock wins. A delete is a write like any other |
-| `latest-per-field` | life, deleted, and per field a value and clock | Higher life wins whole. Same life: a delete wins, else each field's higher clock wins |
+| `latest-per-field` | life, deleted, and per field a value and clock | Higher life wins whole. Same life: a delete wins, else each field's higher clock wins. Removing a field leaves a marker with its own clock |
 | `keep-both` | a set of versions, and per device the highest version number seen | Keep a version if both sides have it, or if the other side has not seen it |
 
 **Life** is the clock of the write that created the record. Writing to a deleted record starts a new life. The simpler design, comparing each field with the time of the delete, does not work: devices that sync in a different order can end up with different data.
@@ -221,7 +225,8 @@ What users will notice:
 - **Device ID.** A new one is made whenever storage is new, including after a restore. Reusing one would make new versions look already seen.
 - **Restore** merges by default. "Replace" wipes this device first, but a later sync brings back newer data from other devices, and the dialog says so.
 - **Deletion markers** are kept. Removing them would let a device that was away for months bring deleted records back.
-- **Apps not installed** still have their records stored, merged and passed on.
+- **Apps not installed** still have their records stored, merged and passed on. Held records are passed on too.
+- **Only states of the same schema version merge.** A device without the app keeps one state per version, because it cannot migrate them. A device with the app migrates each to its own version, then merges. Merging across versions would lose edits and could depend on the order of syncing.
 - **Validation.** Sync input is checked against the schema when the app is installed. A record that fails is held and shown, not dropped.
 
 ### Schema changes
@@ -231,11 +236,11 @@ Adding an optional field needs no new version. Core keeps fields it does not kno
 A breaking change raises `version` and adds a migration.
 
 - A migration takes old data and returns new data. It must give the same output everywhere: no clock, no random values, no SDK calls.
-- It does not change a record's clock. For the same write, the higher schema version wins.
+- It does not change any clock.
 - After a rename, the new field takes the record's highest clock. If two devices edited different fields before migrating, one edit can lose. Prefer adding fields.
 - Records from a newer version are held until this device updates the app.
-- The old records stay until the whole migration succeeds.
-- Changing `merge` counts as a breaking change.
+- The old records stay until the whole migration succeeds. If one fails, the app does not open and nothing changes. Records that this device never validated, such as ones restored before the app was installed, are held instead, so one bad record in a backup cannot lock the app.
+- Changing `merge` counts as a breaking change, and is best avoided. Edits made on the old version at the same time as the update can lose, or show up as a conflict.
 
 ## Errors and limits
 

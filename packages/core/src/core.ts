@@ -9,6 +9,7 @@ import type {
   Manifest,
   Permission,
   Sdk,
+  SdkError,
   Stop,
   UiEntry,
 } from '@sandook/sdk';
@@ -59,6 +60,8 @@ export type PickedFile = { kind: 'upload'; file: File } | { kind: 'stored'; file
 export interface RunOptions {
   signal?: AbortSignal;
   onProgress?: (done: number, total?: number) => void;
+  /** Called once when the action ends. `error` has the code `cancelled` if it was aborted. */
+  onSettled?: (error?: SdkError) => void;
 }
 
 export interface Core {

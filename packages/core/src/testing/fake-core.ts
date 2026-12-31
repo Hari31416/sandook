@@ -140,18 +140,24 @@ export function createFakeCore(
         );
       },
       run: async (choice, items, options) => {
-        await gate();
-        if (options?.signal?.aborted) throw new SdkError('cancelled');
-        const target = app(choice.app).key;
-        for (const item of items) {
-          if (item.kind !== 'file') continue;
-          const found = store.files.find((f) => f.id === item.fileId);
-          if (!found) throw new SdkError('not-found');
-          if (!found.apps.includes(target)) found.apps.push(target);
+        try {
+          await gate();
+          if (options?.signal?.aborted) throw new SdkError('cancelled');
+          const target = app(choice.app).key;
+          for (const item of items) {
+            if (item.kind !== 'file') continue;
+            const found = store.files.find((f) => f.id === item.fileId);
+            if (!found) throw new SdkError('not-found');
+            if (!found.apps.includes(target)) found.apps.push(target);
+          }
+          options?.onProgress?.(1, 1);
+          options?.onSettled?.();
+          shell.route.go(target, '/');
+          return { open: '/' };
+        } catch (error) {
+          options?.onSettled?.(error instanceof SdkError ? error : new SdkError('internal'));
+          throw error;
         }
-        options?.onProgress?.(1, 1);
-        shell.route.go(target, '/');
-        return { open: '/' };
       },
     },
     files: fakeFiles(context),
