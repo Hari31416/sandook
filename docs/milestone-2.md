@@ -1,6 +1,6 @@
 # Milestone 2
 
-Status: built, 2027-01-01. Open: a check between two real devices on the deployed host.
+Status: done, 2027-01-01.
 
 Build sync: comparing devices, linked devices over WebRTC, and the sync file. The [Sync section of contracts.md](contracts.md#sync) is the specification.
 
@@ -23,7 +23,7 @@ Done when:
 | 6 | `apps/shell`: devices screen, network notice, sync status, sync file, the clear-data question | 4, 5 |
 | 7 | End-to-end tests with two browser profiles, and a check between two real devices on a deployed host | all |
 
-Pieces 1 to 6 are done. Piece 7 is done except for the check between two real devices.
+All pieces are done.
 
 Pieces 1 and 2 carry the risk, so the simulation has to pass before work on WebRTC starts. Piece 4 can go alongside 2 and 3.
 
@@ -59,7 +59,7 @@ Pieces 1 and 2 carry the risk, so the simulation has to pass before work on WebR
 4. Pieces of 256 KB with 8 on the way give good speed on a home network. On one computer 25 MB took 0.5 s, and a home network is not measured yet. Trystero puts a transfer together in memory, so pieces must stay small.
 5. The deployed host's headers leave relay connections and WebRTC working for the shell, and still blocked in the plugin frame.
 
-Check 5 is **confirmed** on sandook.hari31416.in with two Chrome profiles on one computer, linked through the default relays: found in 2.6 s, in step 1.3 s later. Two devices on different networks are still to be tried.
+Check 5 is **confirmed** on sandook.hari31416.in with two Chrome profiles on one computer, linked through the default relays: found in 2.6 s, in step 1.3 s later. Sync between two real devices on the deployed host was then checked by hand and works. Whether they were on different networks was not recorded.
 
 ## Left for later
 
