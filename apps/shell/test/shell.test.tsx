@@ -587,6 +587,10 @@ describe('Sandook shell', () => {
     expect(safeIconUrl('javascript:alert(1)')).toBeUndefined();
     expect(safeIconUrl('data:text/html,<script>alert(1)</script>')).toBeUndefined();
     expect(safeIconUrl('https://example.com/icon.png')).toBe('https://example.com/icon.png');
+    for (const type of ['image/svg+xml', 'image/png']) {
+      expect(safeIconUrl(`data:${type};base64,AAAA`)).toBe(`data:${type};base64,AAAA`);
+    }
+    expect(safeIconUrl('data:image/svg+xml,%3csvg/%3e')).toBe('data:image/svg+xml,%3csvg/%3e');
     expect(formatMimeLabel('application/pdf')).toBe('PDF');
     expect(formatMimeLabel('text/plain')).toBe('Text');
     expect(formatMimeLabel('image/*')).toBe('Image');

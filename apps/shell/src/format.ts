@@ -131,6 +131,8 @@ export function safeIconUrl(url: string | undefined): string | undefined {
   if (trimmed.startsWith('/')) return trimmed;
   if (!URL.canParse(trimmed)) return undefined;
   const parsed = new URL(trimmed);
+  // How core hands over an installed plugin's icon, and how the build inlines an internal app's.
+  if (/^data:image\/(svg\+xml|png)(;base64)?,/.test(trimmed)) return trimmed;
   if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'blob:') {
     return parsed.href;
   }
