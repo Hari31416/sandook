@@ -23,6 +23,8 @@ export type Names = Record<string, string>;
 
 export interface Meta {
   createdAt: number;
+  /** `sync` for a file made to carry changes to another device. Absent in a backup. */
+  kind?: 'sync';
   /** App names, to show for apps that are not installed here. */
   names: Names;
 }
@@ -122,6 +124,10 @@ export async function readEntries(
   if (meta.t !== 'meta' || !Number.isSafeInteger(meta.createdAt) || !isJsonObject(meta.names)) {
     throw damaged();
   }
+  if (meta.kind !== undefined && meta.kind !== 'sync') {
+    throw damaged('this file needs a newer version of Sandook');
+  }
+  if (meta.kind) result.kind = meta.kind;
   result.createdAt = meta.createdAt as number;
   result.names = Object.fromEntries(
     Object.entries(meta.names as Record<string, unknown>).flatMap(([app, name]) =>

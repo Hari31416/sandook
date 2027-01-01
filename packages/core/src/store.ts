@@ -161,6 +161,7 @@ export async function createRecordStore({
       records: (app, collection, bucket) => guard(() => sync.records(app, collection, bucket)),
       states: (app, collection, ids) => guard(() => sync.states(app, collection, ids)),
       all: () => guard(sync.all),
+      incoming: (states) => guard(() => sync.incoming(states)),
       apply: (inputs) => guard(() => sync.apply(inputs)),
       pairs: (...of) => guard(() => sync.pairs(...of)),
       savePairs: (...of) => guard(() => sync.savePairs(...of)),

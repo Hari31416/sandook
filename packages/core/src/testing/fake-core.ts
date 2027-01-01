@@ -82,6 +82,7 @@ export function createFakeCore(
     changed,
   };
 
+  const { exportFile, ...backup } = fakeBackup(context);
   const core: FakeCore = {
     set(next) {
       Object.assign(state, next);
@@ -176,7 +177,8 @@ export function createFakeCore(
     },
     files: fakeFiles(context),
     storage: fakeStorage(context),
-    backup: fakeBackup(context),
+    backup,
+    sync: { exportFile },
     conflicts: async () => {
       await gate();
       return state.conflicts && !state.empty ? structuredClone(sample.conflicts) : [];

@@ -1,4 +1,4 @@
-// `Core['backup']`.
+// `Core['backup']`, and the sync file, which has the same format.
 //
 // Restore is built so that stopping it at any point, even by closing the tab, loses nothing:
 // 1. The whole file is read and authenticated, and file content goes into the content store. That
@@ -59,7 +59,7 @@ export function createBackup({
   plugins,
   now = Date.now,
   kdf = KDF,
-}: BackupOptions): Core['backup'] {
+}: BackupOptions): Core['backup'] & Pick<Core['sync'], 'exportFile'> {
   const previews = new Map<string, Session>();
   /** The file behind the last backup returned. It goes when the next one is ready. */
   let lastExport: TempFile | undefined;
@@ -68,27 +68,34 @@ export function createBackup({
     for (const [id, session] of previews) if (session.expires <= now()) previews.delete(id);
   };
 
-  async function write(passphrase: string): Promise<Blob> {
+  /** `sync` writes only what other devices get. */
+  async function write(passphrase: string, sync?: { content: boolean }): Promise<Blob> {
     const keys = await newKeys(passphrase, kdf);
     const temp = await content.temp();
     try {
       // Holding this keeps every file the states refer to from being deleted meanwhile.
       await locks.reading(async () => {
-        const states = await store.exportStates();
+        const states = await (sync ? store.sync.all() : store.exportStates());
         const names: Names = Object.fromEntries(
           store.installed().map(({ app, name }) => [app, name]),
         );
         const writer = entryWriter(encrypter(keys, (bytes) => temp.write(bytes)));
-        await writer.meta({ createdAt: now(), names });
+        await writer.meta({ createdAt: now(), names, ...(sync && { kind: 'sync' }) });
         for (const state of states) await writer.state(state);
-        const hashes = new Set(
-          states.filter(({ app }) => app === CORE_APP).map((state) => stateRecord(state)?.hash),
-        );
+        const records = states
+          .filter(({ app }) => app === CORE_APP)
+          .map(stateRecord)
+          .filter((record) => record !== undefined);
+        // A file waiting to be deleted is not worth carrying.
+        const wanted = sync
+          ? records.filter(({ apps }) => sync.content && apps.length > 0)
+          : records;
+        const hashes = new Set(wanted.map(({ hash }) => hash));
         for (const hash of hashes) {
-          const file = hash && (await content.get(hash));
+          const file = await content.get(hash);
           if (file) await writer.content(hash, file.size, chunksOf(file));
         }
-        for (const install of await installs(plugins)) await writer.plugin(install);
+        if (!sync) for (const install of await installs(plugins)) await writer.plugin(install);
         await writer.end();
       });
       const file = await temp.finish();
@@ -106,8 +113,15 @@ export function createBackup({
     const found = await readEntries(file, keys, async (hash, bytes) => {
       if ((await hashOf(bytes)) !== hash) throw damaged();
     });
+    return check(found);
+  }
+
+  /** What a sync file brings is filed and filtered like what a linked device sends. */
+  async function check(found: Contents): Promise<Contents> {
     if (found.states.some(({ app }) => isCoreKey(app) && app !== CORE_APP)) throw damaged();
-    return found;
+    if (found.kind !== 'sync') return found;
+    if (found.plugins.length > 0) throw damaged();
+    return { ...found, states: await store.sync.incoming(found.states) };
   }
 
   /** Files that are live only after the restore, and the bytes of content not yet here. */
@@ -135,6 +149,9 @@ export function createBackup({
     if (mode !== 'merge' && mode !== 'replace') throw new SdkError('invalid', 'unknown mode');
     const keys = await openKeys(file, passphrase, kdf);
     const found = await verify(file, keys);
+    if (found.kind === 'sync' && mode === 'replace') {
+      throw new SdkError('unsupported', 'a sync file can only be merged');
+    }
     const { apps } = await store.apply(found.states, { dryRun: true, replace: mode === 'replace' });
 
     const installed = new Map(store.installed().map(({ app, name }) => [app, name]));
@@ -151,6 +168,7 @@ export function createBackup({
     const id = crypto.randomUUID();
     const result: RestorePreview = {
       id,
+      kind: found.kind ?? 'backup',
       mode,
       createdAt: found.createdAt,
       apps: [...listed.values()]
@@ -180,7 +198,7 @@ export function createBackup({
     try {
       // Held throughout, so no tab deletes the new content before records refer to it.
       await locks.meta(async () => {
-        const found = await readEntries(file, keys, async (hash, bytes) => {
+        const read = await readEntries(file, keys, async (hash, bytes) => {
           let staged: Staged | undefined;
           try {
             staged = await content.stage(bytes);
@@ -190,7 +208,7 @@ export function createBackup({
             await staged?.discard();
           }
         });
-        if (found.states.some(({ app }) => isCoreKey(app) && app !== CORE_APP)) throw damaged();
+        const found = await check(read);
         await store.apply(found.states, { replace });
         await restorePlugins(found, replace);
       });
@@ -212,6 +230,8 @@ export function createBackup({
 
   return {
     export: (passphrase) => guard(() => write(passphrase)),
+    exportFile: (passphrase, { content: withContent }) =>
+      guard(() => write(passphrase, { content: withContent })),
     preview: (file, passphrase, mode) => guard(() => preview(file, passphrase, mode)),
     restore: (id) => guard(() => restore(id)),
     discard: async (id) => void previews.delete(id),

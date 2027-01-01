@@ -126,12 +126,19 @@ export interface Core {
   backup: {
     export(passphrase: string): Promise<Blob>;
     /**
-     * Reads a backup without changing anything. Rejects with `denied` for a wrong passphrase and
-     * `invalid` for a damaged file.
+     * Reads a backup or a sync file without changing anything. Rejects with `denied` for a wrong
+     * passphrase, `invalid` for a damaged file, and `unsupported` for replacing with a sync file.
      */
     preview(file: Blob, passphrase: string, mode: RestoreMode): Promise<RestorePreview>;
     restore(previewId: string): Promise<void>;
     discard(previewId: string): Promise<void>;
+  };
+  sync: {
+    /**
+     * An encrypted file with everything that syncs, for another device to restore. Without
+     * `content`, files are listed there but cannot be read until another sync brings them.
+     */
+    exportFile(passphrase: string, options: { content: boolean }): Promise<Blob>;
   };
   conflicts(): Promise<Conflict[]>;
   held(): Promise<HeldRecord[]>;
@@ -199,6 +206,8 @@ export type RestoreMode = 'merge' | 'replace';
 
 export interface RestorePreview {
   id: string;
+  /** A sync file can only be merged. */
+  kind: 'backup' | 'sync';
   mode: RestoreMode;
   createdAt: number;
   apps: {

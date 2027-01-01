@@ -103,7 +103,7 @@ export async function composeCore(
 
   // Apps whose registration failed are installed too.
   const named = { ...store, installed: registry.installed };
-  const backup = createBackup({
+  const { exportFile, ...backup } = createBackup({
     store: named,
     content,
     locks: contentLocks,
@@ -187,6 +187,7 @@ export async function composeCore(
         }
       },
     },
+    sync: { exportFile },
     conflicts: () => store.conflicts(),
     held: () => store.held(),
     search: (text, options) => store.search(text, options),

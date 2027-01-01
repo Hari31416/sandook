@@ -23,6 +23,8 @@ export interface SyncStore extends LinkStore {
   states(app: string, collection: string, ids: string[]): Promise<RecordState[]>;
   /** Everything that syncs. */
   all(): Promise<RecordState[]>;
+  /** What to apply of states from a sync file. Pausing does not count here either. */
+  incoming(states: RecordState[]): Promise<RecordState[]>;
   /** For a link that was removed. */
   forgetPairs(link: string): Promise<void>;
   paused(): Promise<string[]>;
@@ -60,6 +62,14 @@ async function pausedApps({ db }: Pick<Context, 'db'>): Promise<string[]> {
 export function createSyncStore(context: Context, applied: () => Promise<void>): SyncStore {
   const { db } = context;
   const digests = createDigests(context);
+
+  async function accept(states: RecordState[], ignorePaused = false): Promise<RecordState[]> {
+    const syncs = await syncFilter(context, ignorePaused);
+    const moved = await movedKeys(db.local);
+    return states
+      .map((state) => followMoves(state, moved))
+      .filter(({ app, collection }) => syncs(app, collection));
+  }
 
   async function forget(matches: (link: string, app: string) => boolean): Promise<void> {
     await db.local
@@ -111,9 +121,9 @@ export function createSyncStore(context: Context, applied: () => Promise<void>):
       return states.filter(({ app, collection }) => syncs(app, collection));
     },
 
+    incoming: (states) => accept(states, true),
+
     async apply(inputs) {
-      const syncs = await syncFilter(context);
-      const moved = await movedKeys(db.local);
       let skipped = 0;
       const states = inputs.flatMap((input): RecordState[] => {
         const state = readState(input);
@@ -121,10 +131,10 @@ export function createSyncStore(context: Context, applied: () => Promise<void>):
           skipped++;
           return [];
         }
-        const here = followMoves(state, moved);
-        return syncs(here.app, here.collection) ? [here] : [];
+        return [state];
       });
-      const { touched } = await applyChecked(context, states, { origin: 'sync' });
+      const accepted = await accept(states);
+      const { touched } = await applyChecked(context, accepted, { origin: 'sync' });
       await applied();
       return { touched, skipped };
     },
