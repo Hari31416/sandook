@@ -134,6 +134,7 @@ export function createPlugins(options: PluginsOptions): Plugins {
       key,
       manifest: downloaded.manifest,
       addedPermissions: (downloaded.manifest.permissions ?? []).filter((p) => !granted.includes(p)),
+      ...(downloaded.ignored.length > 0 && { ignored: downloaded.ignored }),
     };
     offers.set(offer.id, {
       offer: structuredClone(offer),

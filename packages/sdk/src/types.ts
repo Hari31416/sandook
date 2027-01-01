@@ -18,7 +18,15 @@ export interface Manifest {
   actions?: ActionSpec[];
 }
 
-export type Category = 'writing' | 'tracking' | 'documents' | 'media' | 'converters' | 'developer';
+export type Category =
+  | 'writing'
+  | 'tracking'
+  | 'documents'
+  | 'media'
+  | 'converters'
+  | 'developer'
+  | 'games'
+  | 'learning';
 export type Permission = 'search.all' | 'ai.ocr' | 'ai.embed' | 'ai.generate';
 export type MergeStrategy = 'latest' | 'latest-per-field' | 'keep-both';
 

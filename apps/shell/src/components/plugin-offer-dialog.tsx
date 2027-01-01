@@ -71,6 +71,13 @@ export function PluginOfferDialog({
               <p className="text-muted-foreground">{offerCtx.offer.manifest.description}</p>
             ) : null}
 
+            {offerCtx.offer.ignored?.length ? (
+              <p className="text-muted-foreground">
+                This version of Sandook does not know these parts of the plugin, and ignores them:{' '}
+                {offerCtx.offer.ignored.join(', ')}.
+              </p>
+            ) : null}
+
             <div className="flex flex-col gap-2">
               <p className="font-medium text-foreground">
                 {offerCtx.offer.kind === 'update' ? 'Permissions after update' : 'Permissions'}

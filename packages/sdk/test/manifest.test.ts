@@ -88,10 +88,14 @@ describe('parseManifest', () => {
     expect(problems(withCollection({ schema: generated }))).toBe('');
   });
 
+  it('leaves out top-level keys and categories it does not know, and names them', () => {
+    const result = parseManifest({ ...valid, network: true, category: 'stuff' });
+    expect(result).toEqual({ ok: true, manifest: valid, ignored: ['network', 'category'] });
+  });
+
   const rejected: [string, unknown, RegExp][] = [
     ['not an object', 'text', /manifest: /],
     ['no JSON form', undefined, /JSON value/],
-    ['unknown top-level key', { ...valid, network: true }, /network/],
     ['wrong manifest version', { ...valid, manifest: 2 }, /^manifest: /],
     ['wrong sdk version', { ...valid, sdk: 2 }, /^sdk: /],
     ['id with capitals', { ...valid, id: 'Sample' }, /^id: /],
@@ -139,7 +143,7 @@ describe('parseManifest', () => {
     ['empty anyOf', withField({ anyOf: [] }), /anyOf/],
     ['object in enum', withField({ enum: [{}] }), /enum/],
     ['schema too deep', withField(nest(16)), /nested more than/],
-    ['unknown category', { ...valid, category: 'stuff' }, /category/],
+    ['category that is not text', { ...valid, category: 1 }, /category/],
     ['manifest too large', { ...valid, description: 'x'.repeat(70_000) }, /larger than 64 KB/],
     ['__proto__ key', JSON.parse('{"__proto__": {}}'), /__proto__/],
   ];
@@ -158,7 +162,7 @@ describe('parseManifest', () => {
   );
 
   it('reports several problems at once', () => {
-    const result = parseManifest({ ...valid, id: 'X', version: '1', extra: 1 });
+    const result = parseManifest({ ...valid, id: 'X', version: '1', name: '' });
     expect(result.ok ? [] : result.problems).toHaveLength(3);
   });
 });

@@ -227,6 +227,8 @@ export interface PluginOffer {
   manifest: Manifest;
   /** Permissions the user has not approved for this plugin yet. */
   addedPermissions: Permission[];
+  /** Manifest keys this version does not know, and left out. */
+  ignored?: string[];
 }
 
 export interface ActionChoice {

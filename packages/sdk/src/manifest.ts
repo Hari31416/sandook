@@ -13,6 +13,8 @@ const categories = [
   'media',
   'converters',
   'developer',
+  'games',
+  'learning',
 ] as const;
 
 const text = (max: number) => z.string().min(1).max(max);
@@ -59,7 +61,8 @@ const action = z.strictObject({
   returns: z.array(mime).max(32).optional(),
 });
 
-const manifest = z.strictObject({
+// Not strict: see `dropUnknown`.
+const manifest = z.object({
   manifest: z.literal(1),
   id: appId,
   name: text(60),
@@ -79,7 +82,9 @@ const manifest = z.strictObject({
   actions: z.array(action).max(32).optional(),
 });
 
-export type ManifestResult = { ok: true; manifest: Manifest } | { ok: false; problems: string[] };
+/** `ignored` names what a newer shell may know and this one left out of the manifest. */
+export type ManifestResult =
+  { ok: true; manifest: Manifest; ignored: string[] } | { ok: false; problems: string[] };
 
 /** Validates untrusted JSON. The result is a copy, detached from the input. */
 export function parseManifest(input: unknown): ManifestResult {
@@ -102,14 +107,38 @@ export function parseManifest(input: unknown): ManifestResult {
   });
   if (hasProtoKey) return failed(['manifest: "__proto__" is not allowed as a key']);
 
-  const shape = manifest.safeParse(copy);
+  const { known, ignored } = dropUnknown(copy);
+  const shape = manifest.safeParse(known);
   const problems = shape.success
     ? []
     : shape.error.issues.map(
         (issue) => `${issue.path.join('.') || 'manifest'}: ${describe(issue)}`,
       );
-  problems.push(...crossChecks(copy));
-  return problems.length ? failed(problems) : { ok: true, manifest: copy as Manifest };
+  problems.push(...crossChecks(known));
+  return problems.length ? failed(problems) : { ok: true, manifest: known as Manifest, ignored };
+}
+
+/**
+ * Takes out top-level keys and a category this version does not know, so an app that uses a later
+ * addition still installs. They are not kept: a stored key must not start to count after a shell
+ * update without the user seeing it.
+ */
+function dropUnknown(input: unknown): { known: unknown; ignored: string[] } {
+  if (!isObject(input)) return { known: input, ignored: [] };
+  const isKnown = (key: string, value: unknown) =>
+    Object.hasOwn(manifest.shape, key) &&
+    (key !== 'category' ||
+      typeof value !== 'string' ||
+      (categories as readonly string[]).includes(value));
+  const entries = Object.entries(input);
+  return {
+    known: Object.fromEntries(entries.filter(([key, value]) => isKnown(key, value))),
+    // They are shown to the user, so a long list must not push the permissions out of sight.
+    ignored: entries
+      .filter(([key, value]) => !isKnown(key, value))
+      .slice(0, 10)
+      .map(([key]) => key.slice(0, 40)),
+  };
 }
 
 function failed(problems: string[]): ManifestResult {

@@ -11,6 +11,8 @@ const CATEGORY_LABELS: Record<Category, string> = {
   media: 'Pictures and sound',
   converters: 'Converters',
   developer: 'Developer',
+  games: 'Games',
+  learning: 'Learning',
 };
 
 export interface Shelf {

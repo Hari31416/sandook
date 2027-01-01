@@ -33,7 +33,8 @@ interface Manifest {
   actions?: ActionSpec[]
 }
 
-type Category = 'writing' | 'tracking' | 'documents' | 'media' | 'converters' | 'developer'
+type Category =
+  | 'writing' | 'tracking' | 'documents' | 'media' | 'converters' | 'developer' | 'games' | 'learning'
 
 type Permission = 'search.all' | 'ai.ocr' | 'ai.embed' | 'ai.generate'
 
@@ -58,9 +59,11 @@ type JsonSchema = Record<string, unknown>
 
 **Identity.** An internal app is known by its `id`. An external plugin is known by its manifest URL, because anyone can claim an `id`. The core stores data under that key, so a plugin from another URL can never open it. Moving a plugin to a new URL needs the user's approval.
 
+**Internal or external is for good.** Nothing moves data between an `id` and a URL, so an app that ships with the shell stays internal, and one that started as a plugin stays a plugin. Ours are internal when they are in the shell's first set, such as Notes and PDF tools. Habits stays a plugin, as the reference for authors. Our plugins live at `https://<id>-sandook.hari31416.in/manifest.json`, one host for each, and that address does not change.
+
 **Entry.** `ui` runs in the page. `logic` runs in a worker and handles actions and migrations. An app with a screen and no actions needs only `ui`. An internal app's entries are lazy-loaded packages. An external plugin's are single files with pinned hashes. Each is one classic script that sets the global `sandookPlugin`, which is what a Vite library build in `iife` format produces.
 
-**Category.** The shell groups apps by `category` once there are many of them. It is only a label: it grants nothing and changes nothing in core. The list is closed, so shelves stay few and two plugins cannot spell the same shelf differently. An app without one goes under "Other".
+**Category.** The shell groups apps by `category` once there are many of them. It is only a label: it grants nothing and changes nothing in core. The list is closed, so shelves stay few and two plugins cannot spell the same shelf differently. An app without one goes under "Other", and so does one whose category this shell does not know.
 
 **Icon.** Optional. Without one, the shell draws a label from the app's `id`: a colour, a pattern and the first letter of its name. The same `id` always gets the same label.
 
@@ -76,7 +79,9 @@ type JsonSchema = Record<string, unknown>
 
 Authors can write Zod and generate the JSON, so two things Zod emits are accepted: lists of types and `const`. `additionalProperties: false` is accepted but ignored, because core keeps fields it does not know. `z.record`, discriminated unions and `.default()` produce keywords outside the subset and are refused.
 
-**Limits.** A manifest is at most 64 KB, and a schema at most 16 levels deep. Unknown keys are refused. Collection names and action IDs start with a lowercase letter and use letters, digits and `-`. File paths are relative to the manifest. A search route must contain `{id}`.
+**Limits.** A manifest is at most 64 KB, and a schema at most 16 levels deep. Collection names and action IDs start with a lowercase letter and use letters, digits and `-`. File paths are relative to the manifest. A search route must contain `{id}`.
+
+**Newer manifests.** A shell ignores top-level keys and categories it does not know, so an app can use a later addition and still install on an older shell. It drops them from the stored manifest and names them in the install dialog, which also shows an author a typing mistake. They count from the app's next update, once the shell knows them. Everything else unknown is refused: permissions, merge strategies, and keys inside `entry`, `frame`, a collection or an action. Ignoring those could lose data or hide what an app asks for. So a new top-level key must be safe to ignore, and one that is not raises `manifest`.
 
 **No network permission.** None of the three apps needs one, and the sandbox blocks all network. It can be added later.
 

@@ -94,6 +94,17 @@ describe('install', () => {
     expect(requests).toEqual([]);
   });
 
+  it('installs a manifest from the future without the parts it does not know', async () => {
+    const { plugins, store, served } = await setup();
+    const known = manifest();
+    served.set(URL_A, JSON.stringify({ ...JSON.parse(known as string), widgets: ['clock'] }));
+    const offer = await plugins.offerInstall(URL_A);
+    expect(offer.ignored).toEqual(['widgets']);
+    await plugins.accept(offer.id);
+    expect((await store.get(URL_A))?.manifest).not.toHaveProperty('widgets');
+    expect(await plugins.offerUpdate(URL_A)).toBeUndefined();
+  });
+
   it('offers without changing anything, then installs exactly what was offered', async () => {
     const { plugins, store, served, requests } = await setup();
     const offer = await plugins.offerInstall(URL_A);

@@ -14,6 +14,7 @@ export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 export interface Downloaded {
   manifest: Manifest;
+  ignored: string[];
   files: PluginFiles;
   hashes: Partial<Record<PluginFileName, string>>;
 }
@@ -96,9 +97,9 @@ export async function download(manifestUrl: string, fetcher: Fetch): Promise<Dow
   const parsed = parseManifest(json);
   if (!parsed.ok) throw new SdkError('invalid', parsed.problems.slice(0, 5).join('; '));
 
-  const { manifest } = parsed;
+  const { manifest, ignored } = parsed;
   const paths = { ui: manifest.entry.ui, logic: manifest.entry.logic, icon: manifest.icon };
-  const result: Downloaded = { manifest, files: {}, hashes: {} };
+  const result: Downloaded = { manifest, ignored, files: {}, hashes: {} };
   for (const name of ['ui', 'logic', 'icon'] as const) {
     const path = paths[name];
     if (path === undefined) continue;
