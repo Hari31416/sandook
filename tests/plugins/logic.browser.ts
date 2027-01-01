@@ -40,6 +40,10 @@ const ACTIONS = `var sandookPlugin = {
     },
     async stale() { throw Object.assign(new Error("Old."), { name: "SdkError", code: "stale" }); },
     async crash() { throw new Error("secret detail"); },
+    async ids() {
+      const ids = Array.from({ length: 100 }, () => crypto.randomUUID());
+      return { items: [{ kind: "text", mime: "text/plain", text: [typeof crypto.subtle, ...ids].join(" ") }] };
+    },
     async junk() { return { items: [{ kind: "url", href: "x" }] }; },
   },
   migrations: {
@@ -50,7 +54,7 @@ const ACTIONS = `var sandookPlugin = {
   },
 };`;
 
-const actions = ['echo', 'wait', 'hang', 'stale', 'crash', 'junk', 'missing'].map((id) => ({
+const actions = ['echo', 'wait', 'hang', 'stale', 'crash', 'ids', 'junk', 'missing'].map((id) => ({
   id,
   title: id,
   accepts: ['text/plain'],
@@ -77,6 +81,18 @@ async function installed(logic = ACTIONS) {
 const frames = (page: Page) => page.locator('iframe').count();
 
 describe.concurrent('actions', () => {
+  it('can make IDs, which Chrome leaves out of a sandboxed worker', async () => {
+    const { page, run } = await installed();
+    const result = (await run('ids')) as { value: { items: { text: string }[] } };
+    const [subtle, ...ids] = result.value.items[0]?.text.split(' ') ?? [];
+    expect(new Set(ids).size).toBe(100);
+    const version4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    for (const id of ids) expect(id).toMatch(version4);
+    // The guide says so. If this changes, the guide and the worker's own version can go.
+    expect(subtle).toBe('undefined');
+    await page.close();
+  });
+
   it('returns its result, reports progress and writes through its Sdk', async () => {
     const { page, key, run } = await installed();
     expect(await run('echo')).toEqual({
