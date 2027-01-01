@@ -1,8 +1,8 @@
 // What sync reads and writes. Everything that must not leave this device, or not arrive, is
 // filtered here, so no transport has to know about it.
 import type { Collection } from '@sandook/sdk';
+import type { Pair, SyncStore as LinkStore } from '@sandook/sync';
 import { applyChecked, readState } from '../apply/apply.js';
-import type { Touched } from '../apply/commit.js';
 import type { Context } from '../context.js';
 import { coreRegistration, CORE_APP, isCoreKey } from '../core-data.js';
 import { own } from '../json.js';
@@ -10,27 +10,23 @@ import { exportStates } from '../maintenance.js';
 import { joinStates } from '../merge/merge.js';
 import type { RecordState, State } from '../merge/state.js';
 import { rowStates } from '../records/rows.js';
-import { createDigests, type Digests } from './digests.js';
+import { createDigests } from './digests.js';
 import { followMoves, movedKeys } from './moved.js';
 
 const PAUSED = 'paused:';
+const PAIRS = 'pairs:';
 
-export interface SyncStore extends Digests {
-  /** Every state of these records, held ones included. Unknown IDs are left out. */
+const pairsKey = (...parts: [link: string, app: string, collection: string]) =>
+  PAIRS + JSON.stringify(parts);
+
+export interface SyncStore extends LinkStore {
   states(app: string, collection: string, ids: string[]): Promise<RecordState[]>;
   /** Everything that syncs. */
   all(): Promise<RecordState[]>;
-  /** Skips what cannot be a record state, rather than refusing the rest. */
-  apply(inputs: unknown[]): Promise<SyncApplied>;
+  /** For a link that was removed. */
+  forgetPairs(link: string): Promise<void>;
   paused(): Promise<string[]>;
   setPaused(app: string, paused: boolean): Promise<void>;
-}
-
-export interface SyncApplied {
-  /** Records whose stored states changed, to pass on to other devices. */
-  touched: Touched[];
-  /** Inputs that were not record states. */
-  skipped: number;
 }
 
 type Syncs = (app: string, collection: string) => boolean;
@@ -64,6 +60,17 @@ async function pausedApps({ db }: Pick<Context, 'db'>): Promise<string[]> {
 export function createSyncStore(context: Context, applied: () => Promise<void>): SyncStore {
   const { db } = context;
   const digests = createDigests(context);
+
+  async function forget(matches: (link: string, app: string) => boolean): Promise<void> {
+    await db.local
+      .where('key')
+      .startsWith(PAIRS)
+      .filter(({ key }) => {
+        const [link, app] = JSON.parse(key.slice(PAIRS.length)) as [string, string];
+        return matches(link, app);
+      })
+      .delete();
+  }
 
   return {
     async collections() {
@@ -117,16 +124,38 @@ export function createSyncStore(context: Context, applied: () => Promise<void>):
         const here = followMoves(state, moved);
         return syncs(here.app, here.collection) ? [here] : [];
       });
-      const { touched } = await applyChecked(context, states);
+      const { touched } = await applyChecked(context, states, { origin: 'sync' });
       await applied();
       return { touched, skipped };
     },
+
+    async pairs(link, app, collection) {
+      const row = await db.local.get(pairsKey(link, app, collection));
+      return new Map(row && (JSON.parse(row.value) as [number, Pair][]));
+    },
+    savePairs: (link, app, collection, pairs) =>
+      db.transaction('rw', db.local, async () => {
+        const key = pairsKey(link, app, collection);
+        const row = await db.local.get(key);
+        const all = new Map([
+          ...(row ? (JSON.parse(row.value) as [number, Pair][]) : []),
+          ...pairs,
+        ]);
+        await db.local.put({ key, value: JSON.stringify([...all]) });
+      }),
+    forgetPairs: (link) => forget((of) => of === link),
+    subscribe: (fn) =>
+      context.changes.subscribe((change, _remote, origin) => {
+        if (origin !== 'sync') fn(change);
+      }),
 
     paused: () => pausedApps(context),
     async setPaused(app, paused) {
       const key = PAUSED + app;
       if (paused) await db.local.put({ key, value: '' });
       else await db.local.delete(key);
+      // What arrived around the change may have been dropped, so nothing counts as merged.
+      await forget((_link, of) => of === app);
     },
   };
 }

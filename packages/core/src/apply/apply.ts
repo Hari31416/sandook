@@ -1,6 +1,6 @@
 // Record states from outside: a restore or another device.
 import { SdkError } from '@sandook/sdk';
-import { Changed } from '../changes.js';
+import { Changed, type Origin } from '../changes.js';
 import { latestClock } from '../clock.js';
 import type { Context } from '../context.js';
 import { readDevice, saveDevice } from '../device.js';
@@ -28,6 +28,8 @@ export interface ApplyOptions {
    * it all happens or none of it does.
    */
   replace?: boolean;
+  /** Passed on to watchers of changes. */
+  origin?: Origin;
 }
 
 /** A checked copy, or undefined if it is not a record state. */
@@ -58,7 +60,7 @@ export async function applyStates(
 export async function applyChecked(
   context: Context,
   states: RecordState[],
-  { dryRun = false, replace = false }: ApplyOptions = {},
+  { dryRun = false, replace = false, origin }: ApplyOptions = {},
 ): Promise<ApplyResult> {
   const prepared = await prepareAll(context, states);
 
@@ -92,7 +94,7 @@ export async function applyChecked(
       return { ...outcome, changed: removed };
     },
   );
-  if (!dryRun) context.changes.emit(changed.list());
+  if (!dryRun) context.changes.emit(changed.list(), origin);
   return { apps, touched: dryRun ? [] : touched };
 }
 

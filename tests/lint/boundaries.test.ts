@@ -57,6 +57,7 @@ const refused: [string, string, string][] = [
     'apps/notes/test/a.ts',
     `import '../../../packages/core/src/testing/index.js';`,
   ],
+  ['sync imports core', 'packages/sync/src/a.ts', `import type { A } from '@sandook/core';`],
   ['core imports React', 'packages/core/src/a.ts', `import 'react';`],
   ['dexie outside core', 'apps/shell/src/a.ts', `import 'dexie';`],
   ['dexie in another package', 'packages/sdk/src/a.ts', `import 'dexie/dist/dexie.js';`],

@@ -347,10 +347,11 @@ interface Channel {
 
 type Message =
   | { t: 'hello'; protocol: 1; device: string; name: string; apps: Record<string, string> }   // names to show
-  | { t: 'collections'; list: { app: string; collection: string; digest: string }[] }
+  | { t: 'collections'; round: number; list: { app: string; collection: string; digest: string }[] }
   | { t: 'buckets'; app: string; collection: string; digests: string[] }                      // always 256
   | { t: 'records'; app: string; collection: string; bucket: number; list: [id: string, digest: string][] }
   | { t: 'states'; states: RecordState[] }
+  | { t: 'end'; round: number; step: 'buckets' | 'records' | 'states' }   // that was all of them
   | { t: 'applied'; count: number }        // states messages stored so far
   | { t: 'want'; hash: string; from: number }
   | { t: 'piece'; hash: string; at: number; last: boolean }   // with bytes
@@ -362,8 +363,10 @@ type Message =
 
 1. Send one digest for each collection.
 2. For each collection that differs, send the digests of its 256 buckets.
-3. For each bucket that differs, send the ID and digest of every record in it.
-4. Send the states of each record the other side lacks or has with another digest.
+3. For each bucket where the other side has something different, send the ID and digest of every record here. This asks for the rest.
+4. Answer with the states of each record the other side lacks or has with another digest.
+
+The `end` messages tell each side when a step is complete. Either side can start another round later, such as when an app is no longer paused. The other joins in by sending its own list.
 
 Both sides send their copy of a record that differs. Merging gives the same result in any order, so nobody has to decide who is right.
 
@@ -376,13 +379,17 @@ Both sides send their copy of a record that differs. Merging gives the same resu
 
 **Live changes.** Each side starts listening for changes before it computes digests, so an edit made during the exchange is not missed. Changed records are sent within a second. What arrives from one device is passed to the others only if it changed what is stored here, and is not sent back to its source. So messages die out.
 
-**Applying.** Each `states` message is one transaction, through the same code as restore, and is answered with `applied` once stored. The shell shows "up to date" only when both sides have confirmed everything.
+**Applying.** Each `states` message is one transaction, through the same code as restore, and is answered with `applied` once stored. At most 4 may be waiting for that. The shell shows "up to date" only when both sides have confirmed everything.
 
 - A state with a broken shape is skipped and counted, and the shell shows the count. A restore refuses the whole file instead. One bad record must not block a link for good.
 - Held states of one record, held for the same reason (`newer-version` or `invalid`) and of the same schema version, are merged into one. Otherwise every edit from a newer device would add another.
 - If storage is full, sync stops and says so. What was stored before stays.
 
 **Interruptions.** Nothing is resumed for records: the next connection compares again, and what has arrived no longer differs.
+
+**Copied profiles.** Two devices with the same device ID do not sync, because their edits cannot be told apart. This happens when a browser profile is copied. The shell says so.
+
+**Broken messages.** A known message that is malformed ends the connection.
 
 **Versions.** If `protocol` differs, the device with the higher number says which one needs an update. New optional keys do not raise it, and unknown message types are ignored.
 
@@ -455,7 +462,7 @@ interface SyncStatus {
   paused: AppKey[]
   links: (LinkInfo & {
     state: 'offline' | 'connecting' | 'comparing' | 'sending' | 'up-to-date' | 'failed'
-    reason?: 'relays' | 'blocked' | 'update-here' | 'update-there' | 'quota'
+    reason?: 'relays' | 'blocked' | 'update-here' | 'update-there' | 'same-device' | 'quota' | 'error'
     waiting: { records: number; files: number; bytes: number }
     skipped: number
   })[]

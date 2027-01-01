@@ -52,6 +52,9 @@ function refusal(file, specifier, lazy) {
   }
 
   if (from.group === 'packages') {
+    if (from.name === 'sync' && target.group === 'packages' && target.name === 'core') {
+      return 'packages/sync has no storage. Core implements its SyncStore.';
+    }
     return target.group === 'apps' || target.group === 'plugins'
       ? 'packages/ must not import from apps/ or plugins/.'
       : undefined;

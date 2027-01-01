@@ -23,7 +23,7 @@ Done when:
 | 6 | `apps/shell`: devices screen, network notice, sync status, sync file, the clear-data question | 4, 5 |
 | 7 | End-to-end tests with two browser profiles, and a check between two real devices on a deployed host | all |
 
-Piece 1 is done, except that clearing an app on one device does not pause it yet. That needs links, so it comes with piece 5.
+Pieces 1 and 2 are done, except that clearing an app on one device does not pause it yet. That needs links, so it comes with piece 5.
 
 Pieces 1 and 2 carry the risk, so the simulation has to pass before work on WebRTC starts. Piece 4 can go alongside 2 and 3.
 
@@ -41,7 +41,7 @@ Pieces 1 and 2 carry the risk, so the simulation has to pass before work on WebR
 **Simulation.** Four devices on the real core, over in-memory channels that deliver late and close at random points. Devices edit, sync in random pairs, and lack apps or run an older version of one. At the end all connect until nothing is sent, and every app must show the same records. It also checks that:
 
 - messages stop, including between devices that hold different schema versions
-- a second connection with no edits sends digests only
+- a second connection with no edits sends digests only. Between different schema versions, migrated copies cross first, and it falls silent from the fourth
 - no `sync: false` record leaves a device that knows the collection
 - a paused app's records neither leave nor arrive
 
@@ -55,7 +55,7 @@ Pieces 1 and 2 carry the risk, so the simulation has to pass before work on WebR
 
 1. Trystero connects two Chrome profiles through a local relay with `identity: 'none'`, and its handshake still ties the connection to the room password.
 2. Trystero stays out of the shell's first download, and nothing else it loads writes to storage.
-3. Computing all digests for 100,000 records is fast enough at startup. **Measured** in Chrome on an M4 Pro: 2.5 s the first time a tab syncs, then 80 ms after a change. Core keeps them in memory and does not store them. The first pass runs on the page's thread, so piece 2 must split it up to keep the shell responsive.
+3. Computing all digests for 100,000 records is fast enough at startup. **Measured** in Chrome on an M4 Pro: 2.1 s the first time a tab syncs, then 130 ms after a change. Core keeps them in memory and does not store them. The first pass reads 1,000 records at a time, so the shell can respond in between.
 4. Pieces of 256 KB with 8 on the way give good speed on a home network. Trystero puts a transfer together in memory, so pieces must stay small.
 5. The deployed host's headers leave relay connections and WebRTC working for the shell, and still blocked in the plugin frame.
 

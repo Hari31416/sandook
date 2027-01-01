@@ -13,7 +13,7 @@ change it first, then the code. [docs/plan.md](docs/plan.md) says why.
 
 ## Code rules
 
-Lint enforces the first four.
+Lint enforces the first five.
 
 - `packages/` never imports from `apps/` or `plugins/`, and never names an app.
 - Apps and plugins import only `@sandook/sdk` and `@sandook/ui`. The shell also imports
@@ -21,6 +21,7 @@ Lint enforces the first four.
   loading their code with `import()`.
 - Only `packages/core` touches IndexedDB, OPFS, Web Locks and Dexie.
 - Core has no React.
+- `packages/sync` has no storage and does not import core. Core implements its `SyncStore`.
 - The shell has no storage code.
 - One bound `Sdk` per app. No call accepts an app ID.
 - Keep core logic pure where it can be: clock, merge, schema check and backup format take their
