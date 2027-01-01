@@ -9,7 +9,7 @@ export function fakePlugins({
   gate,
   app,
   nextId,
-  deleteData,
+  clearData,
   changed,
 }: FakeContext): Core['plugins'] {
   const offers = new Map<string, PluginOffer>();
@@ -105,9 +105,9 @@ export function fakePlugins({
       await gate();
       const found = app(key);
       if (found.source !== 'plugin') throw new SdkError('denied');
+      if (options.deleteData) clearData(key, options.everywhere);
       apps.splice(apps.indexOf(found), 1);
-      if (options.deleteData) deleteData(key);
-      changed('apps', 'files', 'storage', 'records');
+      changed('apps', 'files', 'storage', 'records', 'sync');
     },
   };
 }

@@ -13,6 +13,7 @@ import type {
   Stop,
   UiEntry,
 } from '@sandook/sdk';
+import type { ConnectionStatus, FileStatus, IceServer } from '@sandook/sync';
 
 /** What data is stored under: the `id` of an internal app, the manifest URL of a plugin. */
 export type AppKey = string;
@@ -80,7 +81,8 @@ export interface Core {
     mountPlugin(app: AppKey, container: HTMLElement): Promise<Stop>;
     /**
      * Deletes the app's records and its access to files. The app stays installed. `everywhere`
-     * deletes them on the devices this one syncs with too.
+     * deletes them on the devices this one syncs with too, and rejects with `denied` while the app
+     * is paused. Otherwise a device with links pauses the app, so the records stay away.
      */
     clearData(app: AppKey, options?: { everywhere?: boolean }): Promise<void>;
   };
@@ -134,6 +136,29 @@ export interface Core {
     discard(previewId: string): Promise<void>;
   };
   sync: {
+    status(): Promise<SyncStatus>;
+    /** Off closes all connections and keeps the links. */
+    setEnabled(enabled: boolean): Promise<void>;
+    /** What other devices call this one. */
+    setDeviceName(name: string): Promise<void>;
+    /** While paused, the app's data neither leaves nor arrives. */
+    setPaused(app: AppKey, paused: boolean): Promise<void>;
+    /**
+     * On the device that shows the code. `confirm` is called when another device enters it. `done`
+     * rejects with a message for the user, or `cancelled` after the signal.
+     */
+    offerLink(options: {
+      network?: NetworkOptions;
+      signal: AbortSignal;
+      confirm(device: { name: string }): Promise<boolean>;
+    }): Promise<LinkOffer>;
+    /** On the other device. Needs the same relays. */
+    acceptLink(
+      code: string,
+      options: { network?: NetworkOptions; signal: AbortSignal },
+    ): Promise<LinkInfo>;
+    /** Data that was synced stays on both. */
+    unlink(id: string): Promise<void>;
     /**
      * An encrypted file with everything that syncs, for another device to restore. Without
      * `content`, files are listed there but cannot be read until another sync brings them.
@@ -146,6 +171,36 @@ export interface Core {
   search(text: string, options?: { limit?: number }): Promise<Hit[]>;
   /** Says which lists are out of date, including after changes from another tab. */
   watch(fn: (topic: CoreTopic) => void): Stop;
+}
+
+export type { IceServer } from '@sandook/sync';
+
+/** Left out, both are the defaults. */
+export interface NetworkOptions {
+  relays?: string[];
+  iceServers?: IceServer[];
+}
+
+export interface LinkInfo {
+  id: string;
+  /** The other device's. */
+  name: string;
+  lastSynced?: number;
+}
+
+export interface LinkOffer {
+  code: string;
+  expiresAt: number;
+  done: Promise<LinkInfo>;
+}
+
+export interface SyncStatus {
+  enabled: boolean;
+  device: { id: string; name: string };
+  paused: AppKey[];
+  links: (LinkInfo & ConnectionStatus)[];
+  /** Content still to come. */
+  files: FileStatus;
 }
 
 export type CoreTopic = 'apps' | 'files' | 'storage' | 'records' | 'sync';

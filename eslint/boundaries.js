@@ -36,6 +36,12 @@ function refusal(file, specifier, lazy) {
       ? undefined
       : 'Only packages/core may use dexie.';
   }
+  if (
+    /^@?trystero($|[-/])/.test(specifier) &&
+    !(from.group === 'packages' && from.name === 'sync')
+  ) {
+    return 'Only packages/sync may use Trystero.';
+  }
   if (from.group === 'packages' && from.name === 'core' && /^react(-dom)?($|\/)/.test(specifier)) {
     return 'packages/core has no React.';
   }
@@ -98,7 +104,50 @@ const imports = {
 };
 
 const storageMessage = 'Only packages/core may touch IndexedDB, OPFS and Web Locks.';
+const networkMessage = 'Only packages/sync may open WebRTC connections.';
 const globalObjects = ['window', 'self', 'globalThis'];
+
+/**
+ * @param {{ files?: string[], ignores?: string[], storage?: boolean, network?: boolean }} options
+ * @returns {import('eslint').Linter.Config}
+ */
+function restricted({ files = ['{apps,packages,plugins}'], ignores, storage, network }) {
+  const globals = [
+    ...(storage ? [{ name: 'indexedDB', message: storageMessage }] : []),
+    ...(network ? [{ name: 'RTCPeerConnection', message: networkMessage }] : []),
+  ];
+  const navigatorParts = storage ? ['storage', 'locks'] : [];
+  return {
+    files: files.map((folder) => `${folder}/**/*.{js,jsx,ts,tsx}`),
+    ...(ignores && { ignores }),
+    rules: {
+      'no-restricted-globals': ['error', ...globals],
+      'no-restricted-properties': [
+        'error',
+        ...globalObjects.flatMap((object) =>
+          globals.map(({ name, message }) => ({ object, property: name, message })),
+        ),
+        ...navigatorParts.map((property) => ({
+          object: 'navigator',
+          property,
+          message: storageMessage,
+        })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...(storage
+          ? [
+              {
+                selector:
+                  'MemberExpression[object.property.name="navigator"][property.name=/^(storage|locks)$/]',
+                message: storageMessage,
+              },
+            ]
+          : []),
+      ],
+    },
+  };
+}
 
 /** @type {import('eslint').Linter.Config[]} */
 export const boundaries = [
@@ -107,32 +156,8 @@ export const boundaries = [
     plugins: { sandook: { rules: { imports } } },
     rules: { 'sandook/imports': 'error' },
   },
-  {
-    files: ['{apps,packages,plugins}/**/*.{js,jsx,ts,tsx}'],
-    ignores: ['packages/core/**'],
-    rules: {
-      'no-restricted-globals': ['error', { name: 'indexedDB', message: storageMessage }],
-      'no-restricted-properties': [
-        'error',
-        ...globalObjects.map((object) => ({
-          object,
-          property: 'indexedDB',
-          message: storageMessage,
-        })),
-        ...['storage', 'locks'].map((property) => ({
-          object: 'navigator',
-          property,
-          message: storageMessage,
-        })),
-      ],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            'MemberExpression[object.property.name="navigator"][property.name=/^(storage|locks)$/]',
-          message: storageMessage,
-        },
-      ],
-    },
-  },
+  // The options of one rule replace each other, so each folder gets its complete list once.
+  restricted({ ignores: ['packages/core/**', 'packages/sync/**'], storage: true, network: true }),
+  restricted({ files: ['packages/core'], network: true }),
+  restricted({ files: ['packages/sync'], storage: true }),
 ];

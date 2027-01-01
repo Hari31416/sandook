@@ -22,7 +22,10 @@ export interface HubOptions {
 }
 
 export interface Hub {
-  /** A new connection of a link replaces its old one. */
+  /**
+   * A new connection of a link replaces its old one once the other side said hello. It may be
+   * with something that is about to leave, such as another tab of this device.
+   */
   connect(link: string, channel: Channel): void;
   /** Undefined when not connected. */
   status(link: string): SessionStatus | undefined;
@@ -34,7 +37,7 @@ export interface Hub {
   close(): void;
 }
 
-const realTimers: Timers = {
+export const realTimers: Timers = {
   after(ms, fn) {
     const timer = setTimeout(fn, ms);
     return () => clearTimeout(timer);
@@ -44,6 +47,10 @@ const realTimers: Timers = {
 export function createHub(options: HubOptions): Hub {
   const { store, timers = realTimers } = options;
   const sessions = new Map<string, Session>();
+  /** No hello yet. */
+  const pending = new Map<Session, string>();
+  const pendingOf = (link: string) =>
+    [...pending].filter(([, of]) => of === link).map(([session]) => session);
   let stopCompare: (() => void) | undefined;
 
   const downloads = createDownloads({
@@ -71,7 +78,6 @@ export function createHub(options: HubOptions): Hub {
 
   return {
     connect(link, channel) {
-      sessions.get(link)?.close();
       const session: Session = openSession({
         link,
         channel,
@@ -80,6 +86,10 @@ export function createHub(options: HubOptions): Hub {
         timers,
         hello: options.hello,
         onHello: (hello) => {
+          const old = sessions.get(link);
+          pending.delete(session);
+          sessions.set(link, session);
+          old?.close();
           options.onHello?.(link, hello);
           downloads.connected(link);
         },
@@ -91,23 +101,29 @@ export function createHub(options: HubOptions): Hub {
         onStatus: (status) => {
           const ended = status.state === 'closed' || status.state === 'failed';
           // A replaced connection says nothing more about the link.
-          if (sessions.has(link) && sessions.get(link) !== session) return;
+          const current = sessions.get(link);
+          if (ended) pending.delete(session);
+          if (current && current !== session) return;
           if (ended) sessions.delete(link);
+          if (ended && pendingOf(link).length > 0) return;
           options.onStatus?.(link, status);
         },
         onUnlinked: () => options.onUnlinked?.(link),
       });
-      sessions.set(link, session);
+      pending.set(session, link);
     },
-    status: (link) => sessions.get(link)?.status(),
+    status: (link) => (sessions.get(link) ?? pendingOf(link)[0])?.status(),
     files: () => downloads.status(),
     compare,
-    disconnect: (link, reason) => sessions.get(link)?.close(reason),
+    disconnect(link, reason) {
+      for (const session of pendingOf(link)) session.close();
+      sessions.get(link)?.close(reason);
+    },
     close() {
       unsubscribe();
       downloads.stop();
       stopCompare?.();
-      for (const session of [...sessions.values()]) session.close();
+      for (const session of [...pending.keys(), ...sessions.values()]) session.close();
     },
   };
 }

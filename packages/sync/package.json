@@ -11,5 +11,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@trystero-p2p/nostr": "0.27.1"
   }
 }

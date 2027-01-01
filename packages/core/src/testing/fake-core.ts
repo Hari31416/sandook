@@ -7,6 +7,7 @@ import { fakeShellHooks } from './fake-hooks.js';
 import { fakePlugins } from './fake-plugins.js';
 import { fakeSdk, type FakeStore } from './fake-sdk.js';
 import { fakeStorage } from './fake-storage.js';
+import { fakeSync } from './fake-sync.js';
 import { manyApps, sampleData } from './samples.js';
 
 export interface FakeCore extends Core {
@@ -26,6 +27,13 @@ export function createFakeCore(
     installAllowed: true,
     conflicts: false,
     many: false,
+    sync: {
+      enabled: false,
+      device: { id: 'this-device', name: 'Chrome on macOS' },
+      paused: [],
+      links: [],
+      files: { waiting: 0, bytes: 0, broken: 0 },
+    },
     ...initial,
   };
   const sample = sampleData();
@@ -70,6 +78,13 @@ export function createFakeCore(
     for (const file of store.files) file.apps = file.apps.filter((owner) => owner !== key);
   }
 
+  function clearData(key: AppKey, everywhere = false) {
+    const { paused, links } = state.sync;
+    if (everywhere && paused.includes(key)) throw new SdkError('denied');
+    if (!everywhere && links.length > 0 && !paused.includes(key)) paused.push(key);
+    deleteData(key);
+  }
+
   const context: FakeContext = {
     state,
     sample,
@@ -78,7 +93,7 @@ export function createFakeCore(
     gate,
     app,
     nextId: (prefix) => `${prefix}-${++lastId}`,
-    deleteData,
+    clearData,
     changed,
   };
 
@@ -102,7 +117,7 @@ export function createFakeCore(
         waiting.forEach((resolve) => resolve());
         waiting = [];
       }
-      changed('apps', 'files', 'storage', 'records');
+      changed('apps', 'files', 'storage', 'records', 'sync');
     },
     apps: {
       list: async () => {
@@ -135,10 +150,10 @@ export function createFakeCore(
         container.textContent = `${found.manifest.name} (sample plugin)`;
         return () => void (container.textContent = '');
       },
-      clearData: async (key) => {
+      clearData: async (key, options) => {
         await gate();
-        deleteData(key);
-        changed('files', 'storage', 'records');
+        clearData(key, options?.everywhere);
+        changed('files', 'storage', 'records', 'sync');
       },
     },
     plugins: fakePlugins(context),
@@ -178,7 +193,7 @@ export function createFakeCore(
     files: fakeFiles(context),
     storage: fakeStorage(context),
     backup,
-    sync: { exportFile },
+    sync: { ...fakeSync(context), exportFile },
     conflicts: async () => {
       await gate();
       return state.conflicts && !state.empty ? structuredClone(sample.conflicts) : [];

@@ -66,6 +66,11 @@ const refused: [string, string, string][] = [
   ['navigator.storage', 'plugins/example/src/a.ts', `void navigator.storage.getDirectory();`],
   ['navigator.locks', 'packages/sdk/src/a.ts', `void navigator.locks.query();`],
   ['window.navigator.storage', 'apps/shell/src/a.ts', `void window.navigator.storage.persist();`],
+  ['Trystero outside sync', 'packages/core/src/a.ts', `void import('@trystero-p2p/nostr');`],
+  ['WebRTC in core', 'packages/core/src/a.ts', `new RTCPeerConnection();`],
+  ['WebRTC in the shell', 'apps/shell/src/a.ts', `new window.RTCPeerConnection();`],
+  ['storage in sync', 'packages/sync/src/a.ts', `indexedDB.open('x');`],
+  ['locks in sync', 'packages/sync/src/a.ts', `void navigator.locks.query();`],
   ['destructured storage', 'apps/shell/src/a.ts', `const { storage } = navigator; void storage;`],
 ];
 
@@ -92,6 +97,11 @@ const allowed: [string, string, string][] = [
     'the registry reads a manifest',
     'apps/shell/src/internal-apps.ts',
     `import '@sandook/notes/manifest.json';`,
+  ],
+  [
+    'sync connects',
+    'packages/sync/src/a.ts',
+    `import '@trystero-p2p/nostr'; new RTCPeerConnection();`,
   ],
   ['core imports the SDK', 'packages/core/src/a.ts', `import '@sandook/sdk';`],
   [

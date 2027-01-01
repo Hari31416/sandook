@@ -44,9 +44,9 @@ export type Message =
   | { t: 'bye'; reason: ByeReason };
 
 /** A live connection to one device. Messages arrive whole and in order. */
-export interface Channel {
+export interface Channel<M extends object = Message> {
   /** Resolves when there is room for more. */
-  send(message: Message, bytes?: Uint8Array): Promise<void>;
+  send(message: M, bytes?: Uint8Array): Promise<void>;
   onMessage(fn: (message: unknown, bytes?: Uint8Array) => void): () => void;
   /** Called once, for either side. */
   onClose(fn: () => void): () => void;

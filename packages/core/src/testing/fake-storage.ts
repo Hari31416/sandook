@@ -7,16 +7,18 @@ export function fakeStorage({ apps, store, state, gate, changed }: FakeContext):
   return {
     usage: async () => {
       await gate();
-      const usage = apps.map((a) => {
-        const records = store.records.filter((r) => r.app === a.key);
+      const installed = new Map(apps.map((a) => [a.key, a.manifest.name]));
+      const keys = new Set([...installed.keys(), ...store.records.map((r) => r.app)]);
+      const usage = [...keys].map((app) => {
+        const records = store.records.filter((r) => r.app === app);
         return {
-          app: a.key,
-          name: a.manifest.name,
-          installed: true,
+          app,
+          name: installed.get(app) ?? app,
+          installed: installed.has(app),
           records: records.length,
           recordBytes: size(records),
           fileBytes: store.files
-            .filter((f) => f.apps.includes(a.key))
+            .filter((f) => f.apps.includes(app))
             .reduce((sum, f) => sum + f.size, 0),
         };
       });

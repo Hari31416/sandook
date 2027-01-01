@@ -1,5 +1,6 @@
 // The real core: wiring only. The logic is in the modules this puts together.
 import { SdkError } from '@sandook/sdk';
+import { trysteroNetwork, type Network } from '@sandook/sync';
 import { createActions } from './app/actions.js';
 import { createMoves } from './app/moves.js';
 import { createRegistry } from './app/registry.js';
@@ -18,6 +19,9 @@ import { createPlugins } from './plugins/plugins.js';
 import { enforceQuota } from './quota.js';
 import { createStorage, type Manager } from './storage.js';
 import { createRecordStore } from './store.js';
+import { guessDeviceName } from './sync/device-name.js';
+import { createSyncManager } from './sync/manager.js';
+import { createSyncFiles } from './sync/sync-files.js';
 
 /** What the browser provides, so tests can provide it instead. */
 export interface Environment {
@@ -30,6 +34,7 @@ export interface Environment {
   contained?: () => Promise<boolean>;
   fetch?: Fetch;
   kdf?: Kdf;
+  network?: () => Promise<Network>;
 }
 
 export async function composeCore(
@@ -47,11 +52,21 @@ export async function composeCore(
   const moves = createMoves({ plugins: pluginStore, store, files, locks, name });
   const topics = createTopics(name);
 
+  /** What was cleared only here has no record left to mark as deleted. */
+  async function refuseIfPaused(app: string) {
+    if ((await store.sync.paused()).includes(app)) {
+      throw new SdkError('denied', 'This app does not sync on this device. Turn that on first.');
+    }
+  }
+
   async function clearData(app: string, { everywhere = false } = {}) {
     if (everywhere) {
+      await refuseIfPaused(app);
       await store.deleteApp(app);
       await files.removeApp(app);
     } else {
+      // First, or a linked device could bring it back at once.
+      await manager.pauseIfLinked(app);
       await store.clearApp(app);
       await files.clearApp(app);
     }
@@ -113,7 +128,28 @@ export async function composeCore(
     plugins: pluginStore,
     ...(env.kdf && { kdf: env.kdf }),
   });
-  const storage = createStorage(named, files, env.storage);
+  const requestPersistence = async () => {
+    const result = await storage.requestPersistence();
+    topics.emit('storage');
+    return result;
+  };
+  const manager = createSyncManager({
+    store: named,
+    files: createSyncFiles({
+      store,
+      content,
+      partial,
+      locks: contentLocks,
+      onStored: () => manager.emitInAllTabs('files', 'storage'),
+    }),
+    locks,
+    name,
+    network: env.network ?? trysteroNetwork,
+    deviceName: guessDeviceName(globalThis.navigator?.userAgent ?? ''),
+    emit: topics.emit,
+    persist: requestPersistence,
+  });
+  const storage = createStorage(named, files, env.storage, manager.appNames);
 
   await moves.recover();
   await registry.sync();
@@ -156,6 +192,7 @@ export async function composeCore(
         return key;
       },
       remove: async (key, options) => {
+        if (options.deleteData && options.everywhere) await refuseIfPaused(key);
         await plugins.plugins.remove(key, options);
         await registry.sync();
       },
@@ -170,11 +207,7 @@ export async function composeCore(
     },
     storage: {
       ...storage,
-      requestPersistence: async () => {
-        const result = await storage.requestPersistence();
-        topics.emit('storage');
-        return result;
-      },
+      requestPersistence,
     },
     backup: {
       ...backup,
@@ -189,7 +222,7 @@ export async function composeCore(
         }
       },
     },
-    sync: { exportFile },
+    sync: { ...manager.core, exportFile },
     conflicts: () => store.conflicts(),
     held: () => store.held(),
     search: (text, options) => store.search(text, options),
@@ -200,6 +233,7 @@ export async function composeCore(
     core,
     close: () => {
       unsubscribe();
+      manager.close();
       topics.close();
       store.close();
     },

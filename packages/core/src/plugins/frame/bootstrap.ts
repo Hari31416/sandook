@@ -55,6 +55,8 @@ function policy(): Promise<string | null> {
 
 /** CSP does not cover WebRTC. With the header, no candidate is found and gathering never ends. */
 async function webrtcSealed(): Promise<boolean> {
+  // Connects to nothing: this checks that a plugin could not.
+  // eslint-disable-next-line no-restricted-globals
   const connection = new RTCPeerConnection();
   try {
     let candidate = false;

@@ -10,6 +10,8 @@ export function createStorage(
   store: RecordStore,
   files: Pick<FilesModule, 'usage'>,
   manager: Manager | undefined = globalThis.navigator?.storage,
+  /** Of apps that other devices have. */
+  otherNames: () => Promise<Map<string, string>> = async () => new Map(),
 ): Core['storage'] {
   const persistence = async (
     ask: ((this: StorageManager) => Promise<boolean>) | undefined,
@@ -21,9 +23,10 @@ export function createStorage(
   return {
     usage: () =>
       guard(async () => {
-        const [records, stored, estimate] = await Promise.all([
+        const [records, stored, others, estimate] = await Promise.all([
           store.usage(),
           files.usage(),
+          otherNames(),
           manager?.estimate?.(),
         ]);
         const installed = new Map(store.installed().map(({ app, name }) => [app, name]));
@@ -31,7 +34,7 @@ export function createStorage(
         const keys = new Set([...installed.keys(), ...byApp.keys(), ...stored.apps.keys()]);
         const apps = [...keys].map((app) => ({
           app,
-          name: installed.get(app) ?? app,
+          name: installed.get(app) ?? others.get(app) ?? app,
           installed: installed.has(app),
           records: byApp.get(app)?.records ?? 0,
           recordBytes: byApp.get(app)?.bytes ?? 0,

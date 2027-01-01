@@ -1,5 +1,5 @@
 import { SdkError } from '@sandook/sdk';
-import type { AppInfo, AppKey, CoreTopic, Persistence } from '../core.js';
+import type { AppInfo, AppKey, CoreTopic, Persistence, SyncStatus } from '../core.js';
 import type { FakeStore } from './fake-sdk.js';
 import type { sampleData } from './samples.js';
 
@@ -17,6 +17,8 @@ export interface FakeState {
   many: boolean;
   /** Records in conflict and held records. */
   conflicts: boolean;
+  /** Links and their state. */
+  sync: SyncStatus;
 }
 
 /** What the parts of the fake share. */
@@ -29,6 +31,6 @@ export interface FakeContext {
   gate(): Promise<void>;
   app(key: AppKey): AppInfo;
   nextId(prefix: string): string;
-  deleteData(key: AppKey): void;
+  clearData(key: AppKey, everywhere?: boolean): void;
   changed(...topics: CoreTopic[]): void;
 }

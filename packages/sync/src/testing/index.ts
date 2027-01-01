@@ -1,5 +1,6 @@
 // A connection without a network. Messages are copied, arrive in order, and when `deliver` says.
 import type { Channel, Message } from '../messages.js';
+import type { Network, NetworkProblem, RoomOptions } from '../network.js';
 
 export interface MemoryOptions {
   /** Calls `fn` later. Each side delivers one message at a time. */
@@ -62,4 +63,51 @@ export function memoryChannels({
     close,
   });
   return [channel(0), channel(1)];
+}
+
+/** Rooms where everyone with the same name, password and a common relay meets. */
+export function memoryNetwork(options: MemoryOptions = {}) {
+  interface Member extends RoomOptions {
+    enter: Set<(channel: Channel<object>) => void>;
+    problem: Set<(problem: NetworkProblem) => void>;
+    channels: Set<Channel>;
+  }
+  const members = new Set<Member>();
+  const joins: RoomOptions[] = [];
+  const network: Network = {
+    join(room) {
+      joins.push(room);
+      const self: Member = { ...room, enter: new Set(), problem: new Set(), channels: new Set() };
+      setTimeout(() => {
+        for (const other of [...members]) {
+          if (other.room !== room.room || other.password !== room.password) continue;
+          if (!other.relays.some((relay) => room.relays.includes(relay))) continue;
+          const [mine, theirs] = memoryChannels(options);
+          self.channels.add(mine);
+          other.channels.add(theirs);
+          for (const fn of self.enter) fn(mine as Channel<object>);
+          for (const fn of other.enter) fn(theirs as Channel<object>);
+        }
+        if (!left) members.add(self);
+      });
+      let left = false;
+      return {
+        onPeer: (fn) => void self.enter.add(fn),
+        onProblem: (fn) => void self.problem.add(fn),
+        async leave() {
+          left = true;
+          members.delete(self);
+          for (const channel of self.channels) channel.close();
+        },
+      };
+    },
+  };
+  return {
+    network,
+    /** Every room joined so far. */
+    joins,
+    report: (problem: NetworkProblem) => {
+      for (const member of members) for (const fn of member.problem) fn(problem);
+    },
+  };
 }
