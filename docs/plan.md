@@ -1,6 +1,6 @@
 # Sandook: plan
 
-Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. Next: [milestone 2](milestone-2.md).
+Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. [Milestone 2](milestone-2.md) is built and waits for a check on a deployed host.
 
 Sandook (संदूक) is a trunk where a household keeps its things.
 

@@ -304,14 +304,16 @@ A linked device is trusted with everything that syncs. There is no read-only lin
 
 **Making a link**
 
-1. Device A shows a code: 80 random bits as 16 characters, in groups of four, without letters that look alike. It is also a QR code of the shell's address with the code after `#`, which browsers do not send to the server.
+1. Device A shows a code: 80 random bits as 16 characters, in groups of four, without letters that look alike. It is also a QR code of the address of the shell's sync settings, with the code after `#`, which browsers do not send to the server. Opening that address fills in the code and links nothing until the user says so.
 2. The user enters it on device B. Both meet in a room whose name and password are derived from the code.
 3. A shows B's name and asks the user to confirm. Without this, anyone who saw the code could take the data.
 4. A makes the link key and sends it to B. Both store the link, leave the room, and meet again in the link's own room.
 
-The code works once and for 10 minutes. If a second device enters the room before step 4, both are refused and A makes a new code. Before the first link, the shell says that both devices will hold everything from both.
+The code works once and for 10 minutes. The device that enters it gives up after a minute if no other is there. If a second device enters the room before step 4, both are refused and A makes a new code. Before the first link, the shell says that both devices will hold everything from both.
 
 **Why 80 bits.** Relays see a plain hash of the room name, so a short code could be found by trying them all.
+
+A new link with a device that is already linked replaces the old one.
 
 **Unlinking** deletes the key here, and tells the other device if it is connected. The data already there stays there, and the shell says so.
 
@@ -339,7 +341,7 @@ Linked devices use a `Channel`. The WebRTC transport provides one, and so does a
 
 ```ts
 interface Channel {
-  send(message: Message, bytes?: Uint8Array): Promise<void>   // resolves when there is room for more
+  send(message: Message, bytes?: Uint8Array): Promise<void>   // in order; resolves when there is room for more
   onMessage(fn: (message: Message, bytes?: Uint8Array) => void): Stop
   onClose(fn: () => void): Stop
   close(): void
@@ -386,6 +388,10 @@ Both sides send their copy of a record that differs. Merging gives the same resu
 - Held states of one record, held for the same reason (`newer-version` or `invalid`) and of the same schema version, are merged into one. Otherwise every edit from a newer device would add another.
 - If storage is full, sync stops and says so. What was stored before stays.
 
+**Two connections of one link.** A new one replaces the old once the other side has said hello. Until then it may be with a tab of this device that is about to leave.
+
+**Retries.** After a failure the device leaves the room, which tells the other one, and joins again after 10 seconds, doubling up to 10 minutes. When the other device just left, the room stays open for it.
+
 **Interruptions.** Nothing is resumed for records: the next connection compares again, and what has arrived no longer differs.
 
 **Copied profiles.** Two devices with the same device ID do not sync, because their edits cannot be told apart. This happens when a browser profile is copied. The shell says so.
@@ -422,7 +428,7 @@ An encrypted file in the same format as a backup, with the same passphrase rules
 Clearing an app's data removes its records without leaving deletion markers, so the next sync would bring them back. Once a device has a link, the shell asks which the user means:
 
 - **On this device.** The data goes, and the app is **paused** here: this device neither sends nor takes its records, or content only it can reach. Turning sync back on for the app brings the data back.
-- **On every device.** Core writes a deletion marker for each record and ends the app's access to its files. Edits that another device made meanwhile follow the merge rules, so a `keep-both` edit survives. Changes held because their clock is ahead are only dropped here, and can come back.
+- **On every device.** Refused while the app is paused here: what was cleared only here has no record left to mark as deleted. Core writes a deletion marker for each record and ends the app's access to its files. Edits that another device made meanwhile follow the merge rules, so a `keep-both` edit survives. Changes held because their clock is ahead are only dropped here, and can come back.
 
 Without a link, clearing works as before and pauses nothing. Importing a sync file or a backup ignores pausing, since the user asked for that data.
 
@@ -454,8 +460,8 @@ interface Core {
   }
 }
 
-interface LinkOffer { code: string; url: string; expiresAt: number; done: Promise<LinkInfo> }
-interface NetworkOptions { relays?: string[]; iceServers?: RTCIceServer[] }
+interface LinkOffer { code: string; expiresAt: number; done: Promise<LinkInfo> }   // the shell makes the address
+interface NetworkOptions { relays?: string[]; iceServers?: { urls: string; username?: string; credential?: string }[] }
 interface LinkInfo { id: string; name: string; lastSynced?: number }
 
 interface SyncStatus {
@@ -475,6 +481,9 @@ interface SyncStatus {
 - `backup.preview` and `backup.restore` also read sync files. `RestorePreview` gets a `kind`, and a sync file refuses `replace`.
 - `apps.clearData` and `plugins.remove` take `everywhere?: boolean`.
 - `CoreTopic` gets `'sync'`.
+- `enabled` is false until the first link. Making a link turns sync on.
+- Linking fails with an `SdkError` whose message is for the user, or with `cancelled`. Addresses are checked before anything is contacted: relays start with `wss://`, or `ws://` on this computer.
+- Storage usage shows the name other devices gave for an app that is not installed here.
 - `blocked` means the devices found each other but could not connect, which some networks cause. The shell suggests the same Wi-Fi, a TURN server or a sync file.
 - After the first link, core asks for persistent storage.
 

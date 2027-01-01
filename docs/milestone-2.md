@@ -1,6 +1,6 @@
 # Milestone 2
 
-Status: agreed, 2027-01-01.
+Status: built, 2027-01-01. Open: a check between two real devices on a deployed host, which needs a hosting account.
 
 Build sync: comparing devices, linked devices over WebRTC, and the sync file. The [Sync section of contracts.md](contracts.md#sync) is the specification.
 
@@ -23,7 +23,7 @@ Done when:
 | 6 | `apps/shell`: devices screen, network notice, sync status, sync file, the clear-data question | 4, 5 |
 | 7 | End-to-end tests with two browser profiles, and a check between two real devices on a deployed host | all |
 
-Pieces 1 and 2 are done, except that clearing an app on one device does not pause it yet. That needs links, so it comes with piece 5.
+Pieces 1 to 6 are done. Piece 7 is done except for the check on a deployed host.
 
 Pieces 1 and 2 carry the risk, so the simulation has to pass before work on WebRTC starts. Piece 4 can go alongside 2 and 3.
 
@@ -53,13 +53,13 @@ Pieces 1 and 2 carry the risk, so the simulation has to pass before work on WebR
 
 ## To confirm early
 
-1. Trystero connects two Chrome profiles through a local relay with `identity: 'none'`, and its handshake still ties the connection to the room password.
-2. Trystero stays out of the shell's first download, and nothing else it loads writes to storage.
+1. Trystero connects two Chrome profiles through a local relay with `identity: 'none'`, and its handshake still ties the connection to the room password. **Confirmed**: they connect in 0.1 s, and a third profile with another password does not. A device that leaves is noticed at once, and a closed tab after 10 s.
+2. Trystero stays out of the shell's first download, and nothing else it loads writes to storage. **Confirmed**: no IndexedDB, `localStorage` or `sessionStorage`.
 3. Computing all digests for 100,000 records is fast enough at startup. **Measured** in Chrome on an M4 Pro: 2.1 s the first time a tab syncs, then 130 ms after a change. Core keeps them in memory and does not store them. The first pass reads 1,000 records at a time, so the shell can respond in between.
-4. Pieces of 256 KB with 8 on the way give good speed on a home network. Trystero puts a transfer together in memory, so pieces must stay small.
+4. Pieces of 256 KB with 8 on the way give good speed on a home network. On one computer 25 MB took 0.5 s, and a home network is not measured yet. Trystero puts a transfer together in memory, so pieces must stay small.
 5. The deployed host's headers leave relay connections and WebRTC working for the shell, and still blocked in the plugin frame.
 
-Check 1 and 2 with a short spike before piece 5. Check 5 needs a hosting account.
+Check 5 needs a hosting account. The default relays have not been tested as a set either: the tests only use their own.
 
 ## Left for later
 
