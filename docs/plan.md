@@ -1,6 +1,6 @@
 # Sandook: plan
 
-Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. Next: milestone 2.
+Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. Next: [milestone 2](milestone-2.md).
 
 Sandook (संदूक) is a trunk where a household keeps its things.
 
@@ -131,7 +131,7 @@ Devices first compare what they have, then send only missing records. Files go b
 | QR | Same room | Small record changes with no network | No large files |
 | Relay | No | Automatic sync | Needs a server |
 
-All four implement one `Transport` interface and share the merge code. The relay is a small mailbox that holds encrypted changes it cannot read. It is new work: the relays in CineStream only introduce devices and carry no data. Self-hosting it on Cloudflare or Docker should both work.
+All four share the merge code. WebRTC is two-way, so devices compare first. The others are one-way. [contracts.md](contracts.md#sync) has the details. The relay is a small mailbox that holds encrypted changes it cannot read. It is new work: the relays in CineStream only introduce devices and carry no data. Self-hosting it on Cloudflare or Docker should both work.
 
 Order: file, WebRTC, QR, relay.
 

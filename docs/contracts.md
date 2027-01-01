@@ -1,6 +1,6 @@
 # SDK contracts
 
-Status: agreed, 2026-12-31. Change it here first, then in code. Covers the manifest, records, files, actions and merge. The AI contract is only sketched and gets fixed in milestone 3.
+Status: agreed, 2026-12-31. Change it here first, then in code. Covers the manifest, records, files, actions, merge and sync. The AI contract is only sketched and gets fixed in milestone 3.
 
 Every part was checked against three apps: Notes, Scan and a habit tracker. See [Walkthrough](#walkthrough).
 
@@ -241,7 +241,7 @@ What users will notice:
 
 ### Rules around the merge
 
-- **Wrong clocks.** Changes stamped more than 5 minutes ahead are held, and the user is told which device's clock is off. Devices get a name the user can change in milestone 2. Until then the shell shows a short device ID. They apply once the time passes. Dropping them would leave devices different for good.
+- **Wrong clocks.** Changes stamped more than 5 minutes ahead are held, and the user is told which device's clock is off. The shell shows the device's [name](#device-names), or a short device ID if it has none. They apply once the time passes. Dropping them would leave devices different for good.
 - **Device ID.** A new one is made whenever storage is new, including after a restore. Reusing one would make new versions look already seen.
 - **Restore** merges by default. "Replace" wipes this device first, but a later sync brings back newer data from other devices, and the dialog says so.
 - **Deletion markers** are kept. Removing them would let a device that was away for months bring deleted records back.
@@ -263,6 +263,211 @@ A breaking change raises `version` and adds a migration.
 - The old records stay until the whole migration succeeds. If one fails, the app does not open and nothing changes. Records that this device never validated, such as ones restored before the app was installed, are held instead, so one bad record in a backup cannot lock the app.
 - Changing `merge` counts as a breaking change, and is best avoided. Edits made on the old version at the same time as the update can lose, or show up as a conflict.
 
+## Sync
+
+Status: agreed, 2027-01-01. For [milestone 2](milestone-2.md).
+
+Apps do nothing to sync. They already declare `merge` and `sync`, and `watch` reports what arrives. This section is for core, `packages/sync` and the shell, and adds no SDK calls.
+
+Two ways to sync share the merge code:
+
+- **Linked devices** talk while both have Sandook open. Each finds out what the other lacks and sends it.
+- **A sync file** carries everything one way. Nobody answers, so nothing can be compared first.
+
+### What syncs
+
+| Syncs | Stays on the device |
+|---|---|
+| Records, deletion markers and held records | Collections with `sync: false` |
+| The file list and each app's access | Installed plugins and their code |
+| Content of files that some app can reach | Models, API keys, settings, links |
+| Device names | Search entries and indexes, which are rebuilt |
+
+- Records of an app that is not installed are stored and passed on. The shell lists the app and offers to install it.
+- The sender leaves out `sync: false` collections, and the receiver drops them if they come anyway. A device that never had the app cannot know which these are. It can pass one on if it got it from a backup, and the receiver then drops it.
+- Core accepts only its own known collections under `@core`. Any other key starting with `@` is refused.
+- A plugin's storage limit does not apply to what arrives by sync, or devices would end up different. It still applies to the plugin's next write.
+
+**Identical** means that every app shows the same records on both devices, once both have the same app versions, no app is paused and nothing is held. What is stored can differ: a device without the app keeps older schema versions that a device with it has already migrated.
+
+### Device names
+
+Core keeps a collection `devices` under `@core`: the device ID as the record ID, `{ name }` as the data, merged with `latest`. It syncs like any other, so a device can name one it is not linked to, such as the one whose clock is off. The first name is a guess, such as "Chrome on macOS", and the user can change it.
+
+### Links
+
+Devices link in pairs. Each pair has its own random 32-byte **link key**, so unlinking one device does not affect the others. Changes pass through: if A is linked to B and C, B's edits reach C through A. B and C can also be linked directly, which helps when A is often off.
+
+A link is stored in the `local` table with its key, its relays and the other device's name. It survives a restore that replaces the data, is erased by a wipe, and is never written to a backup or a sync file.
+
+A linked device is trusted with everything that syncs. There is no read-only link and no choice of apps for each device.
+
+**Making a link**
+
+1. Device A shows a code: 80 random bits as 16 characters, in groups of four, without letters that look alike. It is also a QR code of the shell's address with the code after `#`, which browsers do not send to the server.
+2. The user enters it on device B. Both meet in a room whose name and password are derived from the code.
+3. A shows B's name and asks the user to confirm. Without this, anyone who saw the code could take the data.
+4. A makes the link key and sends it to B. Both store the link, leave the room, and meet again in the link's own room.
+
+The code works once and for 10 minutes. If a second device enters the room before step 4, both are refused and A makes a new code. Before the first link, the shell says that both devices will hold everything from both.
+
+**Why 80 bits.** Relays see a plain hash of the room name, so a short code could be found by trying them all.
+
+**Unlinking** deletes the key here, and tells the other device if it is connected. The data already there stays there, and the shell says so.
+
+### Network
+
+Sync is off until the user makes the first link, and a switch turns it off again. No relay or STUN server is contacted before that, and the code for it is not downloaded.
+
+Devices find each other through public Nostr relays, using Trystero. The notice before the first link says what this reveals:
+
+- **Relays** see both devices' IP addresses, when each is online, and that the two belong together. They cannot read the connection details they pass on, and no records or files go through them.
+- **The STUN server** sees the IP address of each device. The default is Cloudflare's alone. Trystero's own default adds Google's.
+- **The data** goes straight between the devices, encrypted by WebRTC.
+
+The user can give their own relay, STUN and TURN addresses before making a code. Both devices need the same relays, so they are stored with the link and are part of the QR code. Someone typing the code enters them by hand. Changing relays means linking again.
+
+Trystero is pinned to an exact version and used only for the connection. It runs with `identity: 'none'`, because its default keeps a key in IndexedDB outside core. The room name and password come from the link key, or the code, through HKDF-SHA-256 with a different label for each.
+
+**Keys and checks.** Trystero encrypts the connection details with the room password, including the fingerprint that WebRTC checks. A relay that does not know the password cannot put itself in between.
+
+**When it runs.** While a Sandook tab is open. Browsers give no dependable way to sync in the background. With several tabs, one holds a Web Lock and does the syncing, and another takes over when it closes.
+
+### The exchange
+
+Linked devices use a `Channel`. The WebRTC transport provides one, and so does an in-memory transport for tests.
+
+```ts
+interface Channel {
+  send(message: Message, bytes?: Uint8Array): Promise<void>   // resolves when there is room for more
+  onMessage(fn: (message: Message, bytes?: Uint8Array) => void): Stop
+  onClose(fn: () => void): Stop
+  close(): void
+}
+
+type Message =
+  | { t: 'hello'; protocol: 1; device: string; name: string; apps: Record<string, string> }   // names to show
+  | { t: 'collections'; list: { app: string; collection: string; digest: string }[] }
+  | { t: 'buckets'; app: string; collection: string; digests: string[] }                      // always 256
+  | { t: 'records'; app: string; collection: string; bucket: number; list: [id: string, digest: string][] }
+  | { t: 'states'; states: RecordState[] }
+  | { t: 'applied'; count: number }        // states messages stored so far
+  | { t: 'want'; hash: string; from: number }
+  | { t: 'piece'; hash: string; at: number; last: boolean }   // with bytes
+  | { t: 'gone'; hash: string }
+  | { t: 'bye'; reason: 'unlinked' | 'protocol' }
+```
+
+**Comparing.** Both sides run the same steps at the same time:
+
+1. Send one digest for each collection.
+2. For each collection that differs, send the digests of its 256 buckets.
+3. For each bucket that differs, send the ID and digest of every record in it.
+4. Send the states of each record the other side lacks or has with another digest.
+
+Both sides send their copy of a record that differs. Merging gives the same result in any order, so nobody has to decide who is right.
+
+- A record's bucket is the first byte of the SHA-256 of its ID.
+- A record's digest is the first 16 bytes of the SHA-256 of its ID and all its states, held ones included, in canonical JSON. Bucket and collection digests are made the same way from the sorted list below them.
+- Clocks alone are not enough for a digest: a migration changes the data and keeps the clock.
+- Digests are derived data. Core may store them, and they never sync on their own.
+
+**Buckets that stay different.** Two devices can hold different states for good reasons, such as different app versions. Each link remembers the pair of bucket digests, its own and the other's, once everything in them was sent and applied. The same pair is not exchanged again. Any change on either side makes a new pair.
+
+**Live changes.** Each side starts listening for changes before it computes digests, so an edit made during the exchange is not missed. Changed records are sent within a second. What arrives from one device is passed to the others only if it changed what is stored here, and is not sent back to its source. So messages die out.
+
+**Applying.** Each `states` message is one transaction, through the same code as restore, and is answered with `applied` once stored. The shell shows "up to date" only when both sides have confirmed everything.
+
+- A state with a broken shape is skipped and counted, and the shell shows the count. A restore refuses the whole file instead. One bad record must not block a link for good.
+- Held states of one record, held for the same reason (`newer-version` or `invalid`) and of the same schema version, are merged into one. Otherwise every edit from a newer device would add another.
+- If storage is full, sync stops and says so. What was stored before stays.
+
+**Interruptions.** Nothing is resumed for records: the next connection compares again, and what has arrived no longer differs.
+
+**Versions.** If `protocol` differs, the device with the higher number says which one needs an update. New optional keys do not raise it, and unknown message types are ignored.
+
+### File content
+
+Records arrive first, so an app can see a file with `here: false` before its content is here. The receiver then asks for what it lacks, smallest file first.
+
+- It asks only for content that some app can reach. Files waiting to be deleted are not copied.
+- `want` names a hash and where to start. The answer comes in pieces of 256 KB, with at most 8 on the way.
+- The sender answers only for content that a synced file record refers to. It sends `gone` if it no longer has it, and the receiver tries the next linked device.
+- Received pieces are saved in closed segments of 16 MB, outside `tmp/`, which is cleared at startup. A break loses at most one segment, and another device can continue the file.
+- The whole file is checked against its SHA-256 before it joins the store. If it does not match, or runs past the size in its record, it is thrown away and asked for once more. After that the shell reports it.
+- Unfinished content is deleted once no record refers to it.
+
+An app is not told when content arrives: `watch` covers records, and the record has not changed. Scan is the first app that needs this, so `files.watch` is added in milestone 3.
+
+### Sync file
+
+An encrypted file in the same format as a backup, with the same passphrase rules. It differs in what it holds: no `sync: false` collections, no plugins, and content only if the user wants it. Its `meta` entry has `kind: 'sync'`, and a backup's has none.
+
+- Importing always merges. There is no "replace", and the user sees the same preview as for a restore.
+- It needs no link and no network. Carrying a file each way makes two devices identical.
+- It always holds everything, because the sender cannot know what the other device has.
+- If it has no content, files show `here: false` until a link or another file brings them.
+
+### Clearing data
+
+Clearing an app's data removes its records without leaving deletion markers, so the next sync would bring them back. Once a device has a link, the shell asks which the user means:
+
+- **On this device.** The data goes, and the app is **paused** here: this device neither sends nor takes its records, or content only it can reach. Turning sync back on for the app brings the data back.
+- **On every device.** Core writes a deletion marker for each record and ends the app's access to its files. Edits that another device made meanwhile follow the merge rules, so a `keep-both` edit survives. Changes held because their clock is ahead are only dropped here, and can come back.
+
+Without a link, clearing works as before and pauses nothing. Importing a sync file or a backup ignores pausing, since the user asked for that data.
+
+Removing a plugin along with its data asks the same question.
+
+### Plugins that move
+
+A move changes the key a plugin's data is stored under, on one device. Each device's user approves the move there. Until then the other device still sends records under the old key.
+
+A device that moved a plugin remembers it, and files incoming records and file access for the old key under the new one. The same goes for a sync file, but not for a backup, which brings the old plugin back with its data. The devices become identical once the move is approved on both.
+
+### What the shell calls
+
+```ts
+interface Core {
+  // ...
+  sync: {
+    status(): Promise<SyncStatus>
+    setEnabled(enabled: boolean): Promise<void>
+    setDeviceName(name: string): Promise<void>
+    setPaused(app: AppKey, paused: boolean): Promise<void>
+    /** Device A. The code is ready at once. `confirm` is called when device B enters it. */
+    offerLink(options: { network?: NetworkOptions; signal: AbortSignal;
+      confirm(device: { name: string }): Promise<boolean> }): Promise<LinkOffer>
+    /** Device B. */
+    acceptLink(code: string, options: { network?: NetworkOptions; signal: AbortSignal }): Promise<LinkInfo>
+    unlink(id: string): Promise<void>
+    exportFile(passphrase: string, options: { content: boolean }): Promise<Blob>
+  }
+}
+
+interface LinkOffer { code: string; url: string; expiresAt: number; done: Promise<LinkInfo> }
+interface NetworkOptions { relays?: string[]; iceServers?: RTCIceServer[] }
+interface LinkInfo { id: string; name: string; lastSynced?: number }
+
+interface SyncStatus {
+  enabled: boolean
+  device: { id: string; name: string }
+  paused: AppKey[]
+  links: (LinkInfo & {
+    state: 'offline' | 'connecting' | 'comparing' | 'sending' | 'up-to-date' | 'failed'
+    reason?: 'relays' | 'blocked' | 'update-here' | 'update-there' | 'quota'
+    waiting: { records: number; files: number; bytes: number }
+    skipped: number
+  })[]
+}
+```
+
+- `backup.preview` and `backup.restore` also read sync files. `RestorePreview` gets a `kind`, and a sync file refuses `replace`.
+- `apps.clearData` and `plugins.remove` take `everywhere?: boolean`.
+- `CoreTopic` gets `'sync'`.
+- `blocked` means the devices found each other but could not connect, which some networks cause. The shell suggests the same Wi-Fi, a TURN server or a sync file.
+- After the first link, core asks for persistent storage.
+
 ## Errors and limits
 
 Failed calls throw `SdkError` with a `code`: `denied`, `invalid`, `not-found`, `stale`, `not-here`, `quota`, `cancelled`, `unsupported` or `internal`. Messages to plugins never include core's raw error text.
@@ -280,6 +485,9 @@ Starting limits, to revisit with real use:
 | Calls waiting per plugin | 1,000, then `quota` |
 | Plugin action | 5 minutes, then `cancelled` |
 | Plugin migration step | 30 seconds, then `cancelled` |
+| One `states` message | 500 records or 1 MB. One larger record goes alone |
+| One message received | 64 MB, then the link is dropped |
+| Link code | 10 minutes, one use |
 
 The core cannot stop a plugin from posting a huge message. It can only reject it after it arrives.
 
@@ -426,3 +634,4 @@ A second device may get the records before the PDF. `here: false` lets Scan show
 - The merge simulation above, against the real engine, plus schema versions and held records.
 - The attack cases from the plugin spike, against the real bridge.
 - Each of the three apps as an internal app and as a sandboxed plugin, with the same results.
+- The [exchange](#the-exchange) between simulated devices, with dropped connections, missing apps, mixed schema versions and wrong clocks.
