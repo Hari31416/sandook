@@ -1,5 +1,5 @@
 import type { Stop } from '@sandook/sdk';
-import { getThemeTokens, type ResolvedTheme } from '@sandook/ui';
+import { getThemeTokens, PAINT_TOKENS, type Paint, type ResolvedTheme } from '@sandook/ui';
 import type { ThemePreference } from './types';
 
 const THEME_STORAGE_KEY = 'sandook.theme';
@@ -8,6 +8,8 @@ export interface ThemeController {
   getPreference(): ThemePreference;
   getResolved(): ResolvedTheme;
   setPreference(preference: ThemePreference): void;
+  /** Colours the shell and every app to match the trunk. */
+  setPaint(paint: Paint): void;
   subscribePreference(fn: (pref: ThemePreference, resolved: ResolvedTheme) => void): Stop;
   watchTokens(fn: (tokens: Record<string, string>) => void): Stop;
   dispose(): void;
@@ -41,7 +43,11 @@ function resolveTheme(preference: ThemePreference): ResolvedTheme {
   return systemPrefersDark() ? 'dark' : 'light';
 }
 
-function applyDocumentTheme(preference: ThemePreference, resolved: ResolvedTheme): void {
+function applyDocumentTheme(
+  preference: ThemePreference,
+  resolved: ResolvedTheme,
+  paint: Paint,
+): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   if (preference === 'system') {
@@ -50,27 +56,32 @@ function applyDocumentTheme(preference: ThemePreference, resolved: ResolvedTheme
     root.dataset.theme = preference;
   }
   root.style.colorScheme = resolved;
+  // On the root, because dialogs are drawn outside the shell's own element.
+  for (const name of Object.keys(PAINT_TOKENS.blue.light)) root.style.removeProperty(name);
+  for (const [name, value] of Object.entries(PAINT_TOKENS[paint][resolved])) {
+    root.style.setProperty(name, value);
+  }
 }
 
 export function createThemeController(initial?: ThemePreference): ThemeController {
   let preference: ThemePreference = initial ?? readStoredPreference();
   let resolved: ResolvedTheme = resolveTheme(preference);
+  let paint: Paint = 'green';
 
   const prefListeners = new Set<(pref: ThemePreference, res: ResolvedTheme) => void>();
   const tokenListeners = new Set<(tokens: Record<string, string>) => void>();
 
-  applyDocumentTheme(preference, resolved);
+  applyDocumentTheme(preference, resolved, paint);
+
+  const sendTokens = () => tokenListeners.forEach((fn) => fn(getThemeTokens(resolved, paint)));
 
   const notify = () => {
     const nextResolved = resolveTheme(preference);
     const themeChanged = nextResolved !== resolved;
     resolved = nextResolved;
-    applyDocumentTheme(preference, resolved);
+    applyDocumentTheme(preference, resolved, paint);
     prefListeners.forEach((fn) => fn(preference, resolved));
-    if (themeChanged) {
-      const tokens = getThemeTokens(resolved);
-      tokenListeners.forEach((fn) => fn({ ...tokens }));
-    }
+    if (themeChanged) sendTokens();
   };
 
   const media =
@@ -91,6 +102,12 @@ export function createThemeController(initial?: ThemePreference): ThemeControlle
       writeStoredPreference(next);
       notify();
     },
+    setPaint(next) {
+      if (next === paint) return;
+      paint = next;
+      applyDocumentTheme(preference, resolved, paint);
+      sendTokens();
+    },
     subscribePreference(fn) {
       prefListeners.add(fn);
       return () => {
@@ -99,7 +116,7 @@ export function createThemeController(initial?: ThemePreference): ThemeControlle
     },
     watchTokens(fn) {
       tokenListeners.add(fn);
-      fn(getThemeTokens(resolved));
+      fn(getThemeTokens(resolved, paint));
       return () => {
         tokenListeners.delete(fn);
       };

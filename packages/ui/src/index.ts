@@ -28,5 +28,5 @@ export { openRoute, useFileShelf } from './file-shelf/use-file-shelf';
 export type { FileShelf, NewFile } from './file-shelf/use-file-shelf';
 export { cn } from './lib/cn';
 export { formatBytes } from './lib/format-bytes';
-export { getThemeTokens, THEME_TOKENS_DARK, THEME_TOKENS_LIGHT } from './tokens';
-export type { ResolvedTheme } from './tokens';
+export { getThemeTokens, PAINT_TOKENS, THEME_TOKENS_DARK, THEME_TOKENS_LIGHT } from './tokens';
+export type { Paint, ResolvedTheme } from './tokens';

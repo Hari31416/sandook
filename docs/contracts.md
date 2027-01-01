@@ -63,7 +63,7 @@ type JsonSchema = Record<string, unknown>
 
 **Entry.** `ui` runs in the page. `logic` runs in a worker and handles actions and migrations. An app with a screen and no actions needs only `ui`. An internal app's entries are lazy-loaded packages. An external plugin's are single files with pinned hashes. Each is one classic script that sets the global `sandookPlugin`, which is what a Vite library build in `iife` format produces.
 
-**Category.** The shell groups apps by `category` once there are many of them. It is only a label: it grants nothing and changes nothing in core. The list is closed, so shelves stay few and two plugins cannot spell the same shelf differently. An app without one goes under "Other", and so does one whose category this shell does not know.
+**Category.** The shell groups apps by `category`: always in the sidebar, and on the home screen once there are many. It is only a label: it grants nothing and changes nothing in core. The list is closed, so shelves stay few and two plugins cannot spell the same shelf differently. An app without one goes under "Other", and so does one whose category this shell does not know.
 
 **Icon.** Optional. Without one, the shell draws a label from the app's `id`: a colour, a pattern and the first letter of its name. The same `id` always gets the same label.
 
@@ -71,7 +71,7 @@ type JsonSchema = Record<string, unknown>
 
 **In the sandbox** there are no form submissions, pop-ups, `alert`, downloads or network requests. A `submit` event never fires, so a plugin handles clicks and Enter itself.
 
-**Theme.** `theme.watch` gives CSS variables named `--sandook-*`, such as `--sandook-bg`, `--sandook-surface`, `--sandook-text`, `--sandook-text-muted`, `--sandook-border`, `--sandook-accent`, `--sandook-danger`, `--sandook-focus`, `--sandook-radius` and `--sandook-font-sans`. Plugins depend on these names, so renaming one is a breaking change.
+**Theme.** `theme.watch` gives CSS variables named `--sandook-*`, such as `--sandook-bg`, `--sandook-surface`, `--sandook-text`, `--sandook-text-muted`, `--sandook-border`, `--sandook-accent`, `--sandook-danger`, `--sandook-focus`, `--sandook-radius` and `--sandook-font-sans`. They follow the light or dark theme and the paint the user picked for the trunk, and `watch` fires when either changes. So the accent can be any hue, and an app should not put a fixed colour beside it. Plugins depend on these names, so renaming one is a breaking change.
 
 **Files between apps.** An app can send, and an action can return, only files it can reach itself. A file ID alone gives no access.
 

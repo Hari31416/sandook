@@ -54,7 +54,143 @@ export const THEME_TOKENS_DARK: Readonly<Record<string, string>> = {
   'color-scheme': 'dark',
 };
 
+/**
+ * What each trunk paint changes in the theme. Green is the theme as it is. Every palette keeps the
+ * lightness of the green one, so contrast stays the same.
+ */
+export const PAINT_TOKENS = {
+  green: { light: {}, dark: {} },
+  blue: {
+    light: {
+      '--sandook-bg': '#f3f5f9',
+      '--sandook-surface': '#ffffff',
+      '--sandook-surface-sunken': '#e9ecf3',
+      '--sandook-border': '#d7dce6',
+      '--sandook-border-strong': '#acb3c3',
+      '--sandook-text': '#191e2c',
+      '--sandook-text-muted': '#545a6b',
+      '--sandook-accent': '#2e49b2',
+      '--sandook-accent-hover': '#20369e',
+      '--sandook-accent-soft': '#dce6ff',
+      '--sandook-accent-fg': '#ffffff',
+      '--sandook-focus': '#2e49b2',
+    },
+    dark: {
+      '--sandook-bg': '#111319',
+      '--sandook-surface': '#1b1e26',
+      '--sandook-surface-sunken': '#0d0f13',
+      '--sandook-border': '#2c313d',
+      '--sandook-border-strong': '#4c5466',
+      '--sandook-text': '#f0f3f9',
+      '--sandook-text-muted': '#a7afc1',
+      '--sandook-accent': '#a3bcfe',
+      '--sandook-accent-hover': '#b9cdfe',
+      '--sandook-accent-soft': '#263359',
+      '--sandook-accent-fg': '#101524',
+      '--sandook-focus': '#a3bcfe',
+    },
+  },
+  pink: {
+    light: {
+      '--sandook-bg': '#f8f3f5',
+      '--sandook-surface': '#ffffff',
+      '--sandook-surface-sunken': '#f2e9eb',
+      '--sandook-border': '#e5d8db',
+      '--sandook-border-strong': '#c1adb2',
+      '--sandook-text': '#2a191e',
+      '--sandook-text-muted': '#69545a',
+      '--sandook-accent': '#991451',
+      '--sandook-accent-hover': '#800442',
+      '--sandook-accent-soft': '#fcdde5',
+      '--sandook-accent-fg': '#ffffff',
+      '--sandook-focus': '#991451',
+    },
+    dark: {
+      '--sandook-bg': '#181113',
+      '--sandook-surface': '#251b1e',
+      '--sandook-surface-sunken': '#120d0e',
+      '--sandook-border': '#3b2d31',
+      '--sandook-border-strong': '#634d53',
+      '--sandook-text': '#f9f1f3',
+      '--sandook-text-muted': '#bfa8ae',
+      '--sandook-accent': '#f89fbb',
+      '--sandook-accent-hover': '#feb6cb',
+      '--sandook-accent-soft': '#522434',
+      '--sandook-accent-fg': '#211015',
+      '--sandook-focus': '#f89fbb',
+    },
+  },
+  purple: {
+    light: {
+      '--sandook-bg': '#f6f4f8',
+      '--sandook-surface': '#ffffff',
+      '--sandook-surface-sunken': '#edeaf1',
+      '--sandook-border': '#ded9e4',
+      '--sandook-border-strong': '#b6afc0',
+      '--sandook-text': '#221c29',
+      '--sandook-text-muted': '#5e5768',
+      '--sandook-accent': '#6c329f',
+      '--sandook-accent-hover': '#5b1d8b',
+      '--sandook-accent-soft': '#ece1fa',
+      '--sandook-accent-fg': '#ffffff',
+      '--sandook-focus': '#6c329f',
+    },
+    dark: {
+      '--sandook-bg': '#141218',
+      '--sandook-surface': '#201c25',
+      '--sandook-surface-sunken': '#100e12',
+      '--sandook-border': '#342e3b',
+      '--sandook-border-strong': '#585063',
+      '--sandook-text': '#f4f2f8',
+      '--sandook-text-muted': '#b3abbd',
+      '--sandook-accent': '#ceacf7',
+      '--sandook-accent-hover': '#dcbfff',
+      '--sandook-accent-soft': '#3e2b52',
+      '--sandook-accent-fg': '#191221',
+      '--sandook-focus': '#ceacf7',
+    },
+  },
+  black: {
+    light: {
+      '--sandook-bg': '#f4f5f4',
+      '--sandook-surface': '#ffffff',
+      '--sandook-surface-sunken': '#eaeceb',
+      '--sandook-border': '#d9dddb',
+      '--sandook-border-strong': '#aeb4b1',
+      '--sandook-text': '#1a201e',
+      '--sandook-text-muted': '#555c5a',
+      '--sandook-accent': '#2f3735',
+      '--sandook-accent-hover': '#212826',
+      '--sandook-accent-soft': '#e5e7e6',
+      '--sandook-accent-fg': '#ffffff',
+      '--sandook-focus': '#2f3735',
+    },
+    dark: {
+      '--sandook-bg': '#111413',
+      '--sandook-surface': '#1c1f1e',
+      '--sandook-surface-sunken': '#0d0f0f',
+      '--sandook-border': '#2d3230',
+      '--sandook-border-strong': '#4e5653',
+      '--sandook-text': '#f1f4f2',
+      '--sandook-text-muted': '#aab1ae',
+      '--sandook-accent': '#ccd3d0',
+      '--sandook-accent-hover': '#dce3e1',
+      '--sandook-accent-soft': '#333635',
+      '--sandook-accent-fg': '#151616',
+      '--sandook-focus': '#ccd3d0',
+    },
+  },
+} as const satisfies Record<string, Record<ResolvedTheme, Record<string, string>>>;
+
+export type Paint = keyof typeof PAINT_TOKENS;
+
 /** Returns a fresh token map matching the active shell theme, suitable for `sdk.theme.watch`. */
-export function getThemeTokens(theme: ResolvedTheme): Record<string, string> {
-  return { ...(theme === 'dark' ? THEME_TOKENS_DARK : THEME_TOKENS_LIGHT) };
+export function getThemeTokens(
+  theme: ResolvedTheme,
+  paint: Paint = 'green',
+): Record<string, string> {
+  return {
+    ...(theme === 'dark' ? THEME_TOKENS_DARK : THEME_TOKENS_LIGHT),
+    ...PAINT_TOKENS[paint][theme],
+  };
 }

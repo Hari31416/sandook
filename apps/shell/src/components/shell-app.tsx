@@ -8,7 +8,14 @@ import type {
   Persistence,
 } from '@sandook/core';
 import { SdkError } from '@sandook/sdk';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { errorMessage, isApplePlatform } from '../format';
 import { createPersonalController } from '../personal';
 import type { Router } from '../routing';
@@ -159,6 +166,8 @@ export function ShellApp({
   const flushTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => router.subscribe(setRoute), [router]);
+  // Before the first paint, so the green theme does not flash.
+  useLayoutEffect(() => theme.setPaint(personal.paint), [theme, personal.paint]);
   useEffect(() => theme.subscribePreference((pref) => setThemePref(pref)), [theme]);
 
   const checkHasData = useCallback(async () => {

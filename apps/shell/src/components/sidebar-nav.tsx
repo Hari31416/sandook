@@ -65,7 +65,7 @@ export function SidebarNav({
   const attentionAriaLabel =
     attentionCount > 0 ? `Needs attention, ${attentionCount}` : 'Needs attention';
 
-  const shelves = shelve(apps, pinned);
+  const shelves = shelve(apps, pinned, 0);
 
   return (
     <div className="flex h-full flex-col text-enamel-foreground">
@@ -164,8 +164,8 @@ export function SidebarNav({
       <nav
         aria-label="Primary"
         className={cn(
-          'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-3 [scrollbar-color:var(--sandook-enamel-seam)_transparent] [scrollbar-width:thin]',
-          collapsed ? 'items-center px-2' : 'px-3',
+          'flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 [scrollbar-color:var(--sandook-enamel-seam)_transparent] [scrollbar-width:thin]',
+          collapsed ? 'items-center gap-1 px-2' : 'gap-4 px-3',
         )}
       >
         {shelves.map((shelf) => (

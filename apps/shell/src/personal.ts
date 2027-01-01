@@ -1,5 +1,6 @@
 import type { AppKey } from '@sandook/core';
 import type { Stop } from '@sandook/sdk';
+import type { Paint } from '@sandook/ui';
 
 const PERSONAL_STORAGE_KEY = 'sandook.personal';
 const MAX_NAME_LENGTH = 40;
@@ -10,9 +11,9 @@ export const PAINTS = [
   { value: 'pink', label: 'Rani pink' },
   { value: 'purple', label: 'Jamun purple' },
   { value: 'black', label: 'Soot black' },
-] as const;
+] as const satisfies readonly { value: Paint; label: string }[];
 
-export type Paint = (typeof PAINTS)[number]['value'];
+export type { Paint };
 
 /** What makes this trunk the user's own. Kept on this device, like the theme. */
 export interface Personal {

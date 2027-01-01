@@ -4,6 +4,7 @@ import { createFakeCore, FAKE_PASSPHRASE, type FakeState } from '@sandook/core/t
 import type { CoreTopic } from '@sandook/core';
 import { SdkError } from '@sandook/sdk';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { PAINT_TOKENS } from '@sandook/ui';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShellApp } from '../src/components/shell-app';
@@ -682,6 +683,35 @@ describe('Sandook shell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Unpin Tally' }));
     expect(within(main).queryByRole('heading', { name: 'Pinned' })).not.toBeInTheDocument();
+  });
+
+  it('gives apps and dialogs the colours of the paint, and takes them back', () => {
+    const theme = createThemeController('light');
+    cleanups.push(() => theme.dispose());
+    const seen: (string | undefined)[] = [];
+    theme.watchTokens((tokens) => seen.push(tokens['--sandook-accent']));
+    theme.setPaint('pink');
+    const pink = PAINT_TOKENS.pink;
+    expect(document.documentElement.style.getPropertyValue('--sandook-accent')).toBe(
+      pink.light['--sandook-accent'],
+    );
+    theme.setPreference('dark');
+    theme.setPaint('green');
+    expect(document.documentElement.style.getPropertyValue('--sandook-accent')).toBe('');
+    expect(seen).toEqual([
+      '#0c6a57',
+      pink.light['--sandook-accent'],
+      pink.dark['--sandook-accent'],
+      '#63d4b7',
+    ]);
+  });
+
+  it('always groups the sidebar by category', async () => {
+    const ctx = setupShell('/');
+    cleanups.push(ctx.cleanupShell);
+    const nav = await screen.findByRole('navigation', { name: 'Primary' });
+    expect(await within(nav).findByRole('list', { name: 'Writing' })).toBeInTheDocument();
+    expect(within(nav).getByRole('list', { name: 'Tracking' })).toBeInTheDocument();
   });
 
   it('puts apps on shelves by category once there are many', async () => {
