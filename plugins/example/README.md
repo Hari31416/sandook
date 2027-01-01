@@ -32,11 +32,15 @@ pnpm --filter @sandook/example-plugin run serve
 This serves `dist/` at `http://localhost:4180/` with CORS headers. Any server will do if it sends
 `Access-Control-Allow-Origin`. A manifest URL has to be https, or http on localhost.
 
+`make deploy-habits` puts it on Cloudflare, at
+`https://habits-sandook.hari31416.in/manifest.json`. `public/_headers` sets the CORS header there.
+
 ## Install
 
 1. In Sandook, open Settings, then Plugins.
 2. Turn on "Allow installing plugins".
-3. Enter `http://localhost:4180/manifest.json` and press "Check plugin".
+3. Enter `https://habits-sandook.hari31416.in/manifest.json`, or
+   `http://localhost:4180/manifest.json` for your own build, and press "Check plugin".
 4. Check the permissions, then press "Install plugin". This one asks for none.
 
 To ship a new version, raise `version` in the manifest, build, and press "Check for update". The URL

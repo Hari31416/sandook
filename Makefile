@@ -1,8 +1,8 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup dev run build deploy format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
+.PHONY: help setup dev run build deploy deploy-habits format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
 
 help: ## Show the targets
-	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
 
 setup: ## Install dependencies and git hooks
 	pnpm install
@@ -19,6 +19,9 @@ build: ## Build the shell and publishable packages
 
 deploy: ## Build the shell and put it on Cloudflare (needs `wrangler login`)
 	pnpm --filter @sandook/shell run build && cd apps/shell && wrangler deploy
+
+deploy-habits: ## Build the habit tracker and put it on Cloudflare
+	pnpm --filter @sandook/example-plugin run build && cd plugins/example && wrangler deploy
 
 format: ## Format all files
 	pnpm run format
