@@ -303,10 +303,11 @@ export function CommandPaletteBody({
                     type="button"
                     role="option"
                     aria-selected={active}
-                    onMouseEnter={() => setActiveIndex(index)}
+                    // Not onMouseEnter, which also fires when the list scrolls under a resting pointer.
+                    onMouseMove={() => setActiveIndex(index)}
                     onClick={item.run}
                     className={`flex w-full scroll-mb-2 scroll-mt-10 items-center gap-3 rounded-md px-3 py-2 text-left text-base transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11 ${
-                      active ? 'bg-primary-soft text-foreground' : 'text-foreground hover:bg-muted'
+                      active ? 'bg-primary-soft text-foreground' : 'text-foreground'
                     }`}
                   >
                     {item.group === 'Apps' ? (
