@@ -245,6 +245,29 @@ describe('Sandook shell', () => {
     });
   });
 
+  it('scrolls the palette to the option picked with the arrow keys', async () => {
+    const user = userEvent.setup();
+    const ctx = setupShell('/');
+    cleanups.push(ctx.cleanupShell);
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    cleanups.push(() => Reflect.deleteProperty(Element.prototype, 'scrollIntoView'));
+
+    await screen.findByRole('heading', { name: 'Apps' });
+    await user.keyboard('{Control>}k{/Control}');
+    await screen.findByRole('combobox');
+
+    await user.keyboard('{ArrowUp}');
+    const options = screen.getAllByRole('option');
+    expect(scrolled.at(-1)).toBe(options.at(-1));
+    expect(options.at(-1)).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{ArrowDown}');
+    expect(scrolled.at(-1)).toBe(options[0]);
+  });
+
   it('coalesces 50 quick records watch events without reloading apps or storage usage', async () => {
     const listeners = new Set<(topic: CoreTopic) => void>();
     window.history.replaceState(null, '', '/');

@@ -223,13 +223,21 @@ export function CommandPaletteBody({
     setActiveIndex(0);
   }, [items.length, query]);
 
+  // Scrolls from the key handler only, so that hovering never moves the list.
+  const moveActive = (step: 1 | -1) => {
+    const next = items[(activeIndex + step + items.length) % items.length];
+    if (!next) return;
+    setActiveIndex(items.indexOf(next));
+    document.getElementById(next.id)?.scrollIntoView?.({ block: 'nearest' });
+  };
+
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((prev) => (items.length === 0 ? 0 : (prev + 1) % items.length));
+      moveActive(1);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveIndex((prev) => (items.length === 0 ? 0 : (prev - 1 + items.length) % items.length));
+      moveActive(-1);
     } else if (event.key === 'Enter') {
       const selected = items[activeIndex];
       if (selected) {
@@ -297,7 +305,7 @@ export function CommandPaletteBody({
                     aria-selected={active}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={item.run}
-                    className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-base transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11 ${
+                    className={`flex w-full scroll-mb-2 scroll-mt-10 items-center gap-3 rounded-md px-3 py-2 text-left text-base transition-colors cursor-pointer [@media(pointer:coarse)]:min-h-11 ${
                       active ? 'bg-primary-soft text-foreground' : 'text-foreground hover:bg-muted'
                     }`}
                   >
