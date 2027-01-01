@@ -19,6 +19,17 @@ make check
 
 To put your own copy on Cloudflare, copy `.env.example` to `.env`, set your domains, run `wrangler login`, then `make deploy`. `make deploy-habits` does the same for the example plugin.
 
+## Release the SDK
+
+Raise `version` in `packages/sdk/package.json` and commit it to `main`. Then push a tag with the same version:
+
+```sh
+git tag sdk-v0.2.0
+git push origin sdk-v0.2.0
+```
+
+GitHub Actions checks the code and publishes `@sandook/sdk` to npm.
+
 ## Licence
 
 MIT
