@@ -28,6 +28,7 @@ export {
 } from './pairing.js';
 export type { FailReason, LinkState, SessionStatus } from './session.js';
 export type {
+  AppChanges,
   Applied,
   CollectionDigest,
   FileStore,

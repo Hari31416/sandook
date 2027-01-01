@@ -72,6 +72,34 @@ describe('linked devices', () => {
     expect(links[0]?.lastSynced).toBeGreaterThan(0);
   });
 
+  it('say what arrived, until something new arrives over a new connection', async () => {
+    const { on } = devices();
+    const a = (await start(on())).core;
+    const b = (await start(on())).core;
+    await put(a, '1', 'one');
+    await put(a, '2', 'two');
+    await link(a, b);
+    const received = (added: number, changed: number, removed: number) =>
+      reaches(b, ({ links }) =>
+        expect(links[0]?.received?.apps).toEqual([
+          { app: 'journal', name: 'Journal', added, changed, removed },
+        ]),
+      );
+    await received(2, 0, 0);
+    await put(a, '1', 'edited');
+    await received(2, 1, 0);
+    await inState(a, 'up-to-date');
+    expect((await a.sync.status()).links[0]?.received).toBeUndefined();
+
+    await a.sync.setEnabled(false);
+    await inState(b, 'offline');
+    await a.sync.setEnabled(true);
+    await inState(b, 'up-to-date');
+    await received(2, 1, 0);
+    await (await a.apps.sdk('journal')).records.delete('entries', '2');
+    await received(0, 0, 1);
+  });
+
   it('stop when sync is off, and continue after', async () => {
     const { on } = devices();
     const a = (await start(on())).core;

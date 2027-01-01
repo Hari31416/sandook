@@ -1,5 +1,5 @@
 // What a device remembers about its links, in the `local` table: no backup or sync file holds it.
-import type { Link } from '@sandook/sync';
+import type { AppChanges, Link } from '@sandook/sync';
 import type { CoreDb } from '../records/db.js';
 
 const LINK = 'link:';
@@ -8,6 +8,22 @@ const ENABLED = 'sync';
 
 export interface StoredLink extends Link {
   lastSynced?: number;
+  received?: { at: number; apps: AppChanges[] };
+}
+
+/** Adds up the counts of each app. */
+function addChanges(before: AppChanges[], changes: AppChanges[]): AppChanges[] {
+  const apps = new Map(before.map((each) => [each.app, each]));
+  for (const { app, added, changed, removed } of changes) {
+    const old = apps.get(app);
+    apps.set(app, {
+      app,
+      added: (old?.added ?? 0) + added,
+      changed: (old?.changed ?? 0) + changed,
+      removed: (old?.removed ?? 0) + removed,
+    });
+  }
+  return [...apps.values()];
 }
 
 export function createLinks(db: CoreDb) {
@@ -34,6 +50,15 @@ export function createLinks(db: CoreDb) {
       db.transaction('rw', local, async () => {
         const row = await local.get(LINK + id);
         if (row) await put({ ...(JSON.parse(row.value) as StoredLink), ...changes });
+      }),
+    /** `first` starts the counts again. */
+    receive: (id: string, changes: AppChanges[], at: number, first: boolean): Promise<void> =>
+      db.transaction('rw', local, async () => {
+        const row = await local.get(LINK + id);
+        if (!row) return;
+        const link = JSON.parse(row.value) as StoredLink;
+        const before = first ? [] : (link.received?.apps ?? []);
+        await put({ ...link, received: { at, apps: addChanges(before, changes) } });
       }),
     remove: (id: string) => local.delete(LINK + id),
 

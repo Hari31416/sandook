@@ -17,9 +17,19 @@ export interface CollectionDigest {
   digest: string;
 }
 
+/** How many records of one app changed here. */
+export interface AppChanges {
+  app: string;
+  added: number;
+  changed: number;
+  removed: number;
+}
+
 export interface Applied {
   /** Records whose stored states changed, to pass on to other devices. */
   touched: RecordRef[];
+  /** For the user to see. Only apps in which something they can see changed. */
+  changes: AppChanges[];
   /** Inputs that were not record states. */
   skipped: number;
 }

@@ -10,6 +10,7 @@ import { LinkOfferDialog, type OfferState } from './link-offer-dialog';
 import { NetworkFields, networkOf, NO_NETWORK, relaysOf, type NetworkText } from './network-fields';
 
 type LinkStatus = SyncStatus['links'][number];
+type Received = NonNullable<LinkStatus['received']>;
 
 const SECTION = 'flex flex-col gap-4 rounded-lg border border-border bg-card p-5 sm:p-6';
 const REASONS: Record<NonNullable<LinkStatus['reason']>, string> = {
@@ -32,16 +33,25 @@ function describeLink(link: LinkStatus): string {
     case 'connecting':
       return 'Connecting';
     case 'comparing':
-      return 'Comparing';
+      return 'Syncing';
     case 'sending':
-      return `Sending ${plural(link.waiting, 'record')}`;
+      return `Syncing, ${plural(link.waiting, 'record')} left to send`;
     case 'up-to-date':
-      return 'Up to date';
+      return 'In sync';
     default:
       return link.lastSynced === undefined
         ? 'Not connected. Open Sandook on the other device.'
         : `Not connected. Last synced ${formatDateTime(link.lastSynced)}.`;
   }
+}
+
+/** For example "Notes: 2 added and 1 changed". */
+function describeApp(app: Received['apps'][number]): string {
+  const counts = (['added', 'changed', 'removed'] as const)
+    .filter((kind) => app[kind] > 0)
+    .map((kind) => `${app[kind]} ${kind}`);
+  const last = counts.pop() ?? '';
+  return `${app.name}: ${counts.length > 0 ? `${counts.join(', ')} and ${last}` : last}`;
 }
 
 function describeFiles({ waiting, bytes, broken }: SyncStatus['files']): string | undefined {
@@ -55,7 +65,6 @@ function describeFiles({ waiting, bytes, broken }: SyncStatus['files']): string 
 export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
   const nameId = useId();
   const codeId = useId();
-  const switchId = useId();
   const { status, error } = useSyncStatus(core);
 
   const [target] = useState(() => readLinkHash(window.location.hash));
@@ -188,24 +197,21 @@ export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
       ) : null}
 
       {linked ? (
-        <section className={SECTION} aria-labelledby="linked-heading">
+        <section className={SECTION} aria-labelledby="sync-heading">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 id="linked-heading" className="text-lg font-semibold text-foreground">
-                Linked devices
+              <h2 id="sync-heading" className="text-lg font-semibold text-foreground">
+                Sync
               </h2>
               <p className="text-sm text-muted-foreground">
                 Your devices sync when Sandook is open on both of them.
               </p>
             </div>
-            <div className="flex items-center gap-2.5">
-              <Label htmlFor={switchId}>Sync</Label>
-              <Switch
-                id={switchId}
-                checked={status.enabled}
-                onCheckedChange={(enabled) => void change(() => core.sync.setEnabled(enabled))}
-              />
-            </div>
+            <Switch
+              aria-labelledby="sync-heading"
+              checked={status.enabled}
+              onCheckedChange={(enabled) => void change(() => core.sync.setEnabled(enabled))}
+            />
           </div>
           <ul className="flex flex-col">
             {status.links.map((link) => (
@@ -220,6 +226,16 @@ export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
                   >
                     {status.enabled ? describeLink(link) : 'Sync is off'}
                   </p>
+                  {link.received ? (
+                    <div className="mt-2 text-sm text-muted-foreground">
+                      <p>Received on {formatDateTime(link.received.at)}:</p>
+                      <ul>
+                        {link.received.apps.map((app) => (
+                          <li key={app.app}>{describeApp(app)}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                   {link.skipped > 0 ? (
                     <p className="text-sm text-warning">
                       Skipped {plural(link.skipped, 'damaged record')}.

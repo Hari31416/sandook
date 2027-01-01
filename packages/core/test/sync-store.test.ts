@@ -163,7 +163,11 @@ describe('what crosses', () => {
     const strange = { ...good, app: '@other' };
     const unknown = { ...good, app: CORE, collection: 'secrets' };
     const result = await b.sync.apply([null, { app: APP }, good, strange, unknown]);
-    expect(result).toEqual({ skipped: 2, touched: [{ app: APP, collection: 'plain', id: '1' }] });
+    expect(result).toEqual({
+      skipped: 2,
+      touched: [{ app: APP, collection: 'plain', id: '1' }],
+      changes: [{ app: APP, added: 1, changed: 0, removed: 0 }],
+    });
     expect(await b.exportStates()).toHaveLength(1);
     // The second time nothing changes, so nothing is passed on.
     expect((await b.sync.apply([good])).touched).toEqual([]);

@@ -105,6 +105,8 @@ export function createSyncManager(options: SyncManagerOptions): SyncManager {
   /** Only in the tab that holds the lock. */
   let leading = false;
   let connector: Connector | undefined;
+  /** Links connected again, over which nothing has arrived since. */
+  const fresh = new Set<string>();
   let refreshing = Promise.resolve();
   let stopReport: (() => void) | undefined;
 
@@ -166,7 +168,19 @@ export function createSyncManager(options: SyncManagerOptions): SyncManager {
         live = { ...live, files };
         report();
       },
+      onChanges(id, changes) {
+        // While up to date, a batch does not change the state, so it says when the sync was.
+        const synced = live.links[id]?.state === 'up-to-date';
+        const at = now();
+        logged(
+          links
+            .receive(id, changes, at, fresh.delete(id))
+            .then(() => (synced ? links.update(id, { lastSynced: at }) : undefined))
+            .then(report),
+        );
+      },
       onHello(id, hello) {
+        fresh.add(id);
         logged(
           Promise.all([
             links.update(id, { device: hello.device, name: hello.name }),
@@ -250,10 +264,19 @@ export function createSyncManager(options: SyncManagerOptions): SyncManager {
     void options.persist().catch(() => undefined);
   }
 
-  const info = ({ id, name: other, lastSynced }: StoredLink): LinkInfo => ({
+  const info = (
+    { id, name: other, lastSynced, received }: StoredLink,
+    names?: ReadonlyMap<string, string>,
+  ): LinkInfo => ({
     id,
     name: other,
     ...(lastSynced !== undefined && { lastSynced }),
+    ...(received && {
+      received: {
+        at: received.at,
+        apps: received.apps.map((each) => ({ ...each, name: names?.get(each.app) ?? each.app })),
+      },
+    }),
   });
   const pairing = async (
     code: string,
@@ -273,11 +296,16 @@ export function createSyncManager(options: SyncManagerOptions): SyncManager {
     core: {
       status: () =>
         guard(async () => {
-          const [stored, enabled, paused, device] = await Promise.all([
+          const [stored, enabled, paused, device, theirs] = await Promise.all([
             links.list(),
             links.enabled(),
             store.sync.paused(),
             self(),
+            links.names(),
+          ]);
+          const names = new Map([
+            ...theirs,
+            ...store.installed().map((app): [string, string] => [app.app, app.name]),
           ]);
           const on = enabled && stored.length > 0;
           return {
@@ -285,7 +313,7 @@ export function createSyncManager(options: SyncManagerOptions): SyncManager {
             device: { id: device.device, name: device.name },
             paused,
             links: stored.map((link) => ({
-              ...info(link),
+              ...info(link, names),
               ...((on && live.links[link.id]) || OFFLINE),
             })),
             files: on ? live.files : NOTHING.files,
@@ -314,9 +342,12 @@ export function createSyncManager(options: SyncManagerOptions): SyncManager {
         const servers = readNetwork(network);
         const expiresAt = now() + CODE_LIFETIME_MS;
         const ready = await pairing(code, servers, signal);
-        const done = offerPairing({ ...ready, confirm }).then(info, (error: unknown) => {
-          throw pairingError(error);
-        });
+        const done = offerPairing({ ...ready, confirm }).then(
+          (link) => info(link),
+          (error: unknown) => {
+            throw pairingError(error);
+          },
+        );
         // The caller may not be listening yet.
         done.catch(() => undefined);
         return { code, expiresAt, done };

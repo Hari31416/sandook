@@ -134,9 +134,13 @@ export function createSyncStore(context: Context, applied: () => Promise<void>):
         return [state];
       });
       const accepted = await accept(states);
-      const { touched } = await applyChecked(context, accepted, { origin: 'sync' });
+      const { touched, apps } = await applyChecked(context, accepted, { origin: 'sync' });
       await applied();
-      return { touched, skipped };
+      const changes = apps
+        .filter(({ app }) => !isCoreKey(app))
+        .map(({ app, added, changed, removed }) => ({ app, added, changed, removed }))
+        .filter(({ added, changed, removed }) => added + changed + removed > 0);
+      return { touched, changes, skipped };
     },
 
     async pairs(link, app, collection) {

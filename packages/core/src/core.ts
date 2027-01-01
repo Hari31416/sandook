@@ -196,6 +196,13 @@ export interface LinkInfo {
   /** The other device's. */
   name: string;
   lastSynced?: number;
+  received?: Received;
+}
+
+/** What last arrived over a link, added up for one connection. */
+export interface Received {
+  at: number;
+  apps: { app: AppKey; name: string; added: number; changed: number; removed: number }[];
 }
 
 export interface LinkOffer {

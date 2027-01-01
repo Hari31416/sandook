@@ -113,7 +113,9 @@ it('stops when one device unlinks', async () => {
   await a.getByRole('button', { name: 'Unlink' }).click();
   await a.getByRole('dialog').getByRole('button', { name: 'Unlink' }).click();
   for (const page of [a, b]) {
-    await expect.poll(() => page.getByRole('region', { name: 'Linked devices' }).count()).toBe(0);
+    await expect
+      .poll(() => page.getByRole('region', { name: 'Sync', exact: true }).count())
+      .toBe(0);
   }
   await expectNotes(a, ['Monsoon list', 'Lake walk', 'While away']);
 });

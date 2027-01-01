@@ -542,7 +542,8 @@ interface Core {
 
 interface LinkOffer { code: string; expiresAt: number; done: Promise<LinkInfo> }   // the shell makes the address
 interface NetworkOptions { relays?: string[]; iceServers?: { urls: string; username?: string; credential?: string }[] }
-interface LinkInfo { id: string; name: string; lastSynced?: number }
+interface LinkInfo { id: string; name: string; lastSynced?: number; received?: Received }
+interface Received { at: number; apps: { app: AppKey; name: string; added: number; changed: number; removed: number }[] }
 
 interface SyncStatus {
   enabled: boolean
@@ -561,6 +562,7 @@ interface SyncStatus {
 - `backup.preview` and `backup.restore` also read sync files. `RestorePreview` gets a `kind`, and a sync file refuses `replace`.
 - `apps.clearData` and `plugins.remove` take `everywhere?: boolean`.
 - `CoreTopic` gets `'sync'`.
+- `received` counts the records that arrived over a link and changed something here. The counts add up while the devices stay connected, and the first change of a new connection starts them again, so connecting with nothing new keeps the last ones. They are stored with the link and never sync. Core's own collections and file content are not counted, and a change that passed through a linked device counts as coming from that device.
 - `enabled` is false until the first link. Making a link turns sync on.
 - Linking fails with an `SdkError` whose message is for the user, or with `cancelled`. Addresses are checked before anything is contacted: relays start with `wss://`, or `ws://` on this computer.
 - Storage usage shows the name other devices gave for an app that is not installed here.

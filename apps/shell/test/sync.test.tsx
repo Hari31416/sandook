@@ -71,9 +71,9 @@ describe('sync settings', () => {
   it('say who is contacted before the first link, and not after', async () => {
     const { core } = open('/settings/sync');
     expect(await screen.findByText(/public Nostr relays/)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sync' })).not.toBeInTheDocument();
     core.set({ sync: sync() });
-    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+    expect(await screen.findByText('In sync')).toBeInTheDocument();
     expect(screen.queryByText(/public Nostr relays/)).not.toBeInTheDocument();
   });
 
@@ -97,7 +97,7 @@ describe('sync settings', () => {
     expect((await core.sync.status()).links).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Link' }));
     expect(await screen.findByText('Linked with Safari on iPhone.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Linked devices' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sync' })).toBeInTheDocument();
   });
 
   it('link nothing when the user refuses', async () => {
@@ -168,12 +168,26 @@ describe('sync settings', () => {
         files: { waiting: 2, bytes: 2048, broken: 0 },
       }),
     });
-    expect(await screen.findByText('Sending 3 records')).toBeInTheDocument();
+    expect(await screen.findByText('Syncing, 3 records left to send')).toBeInTheDocument();
     expect(screen.getByText(/found each other but could not connect/)).toBeInTheDocument();
     expect(screen.getByText(/older version of Sandook/)).toBeInTheDocument();
     expect(screen.getByText('Skipped 1 damaged record.')).toBeInTheDocument();
     expect(screen.getByText(/Open Sandook on the other device/)).toBeInTheDocument();
     expect(screen.getByText('2 files (2.0 KB) still to arrive.')).toBeInTheDocument();
+  });
+
+  it('say what arrived from a device', async () => {
+    const counts = { added: 0, changed: 0, removed: 0 };
+    const apps = [
+      { ...counts, app: 'journal', name: 'Journal', added: 2, changed: 1 },
+      { ...counts, app: 'habits', name: 'Habits', removed: 1 },
+    ];
+    open('/settings/sync', {
+      sync: sync({ links: [{ ...phone, received: { at: Date.now(), apps } }] }),
+    });
+    expect(await screen.findByText(/^Received on/)).toBeInTheDocument();
+    expect(screen.getByText('Journal: 2 added and 1 changed')).toBeInTheDocument();
+    expect(screen.getByText('Habits: 1 removed')).toBeInTheDocument();
   });
 
   it('turn sync off, rename this device, resume an app and unlink', async () => {
@@ -196,7 +210,7 @@ describe('sync settings', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Unlink' }));
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('heading', { name: 'Sync' })).not.toBeInTheDocument(),
     );
   });
 });

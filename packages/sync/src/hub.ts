@@ -3,7 +3,7 @@
 import type { Channel, Hello } from './messages.js';
 import { createDownloads, type FileStatus } from './downloads.js';
 import { openSession, type Session, type SessionStatus } from './session.js';
-import type { FileStore, RecordRef, SyncStore, Timers } from './store.js';
+import type { AppChanges, FileStore, RecordRef, SyncStore, Timers } from './store.js';
 
 /** Several changes that only comparing can find lead to one round. */
 const COMPARE_DELAY_MS = 300;
@@ -16,6 +16,8 @@ export interface HubOptions {
   onStatus?(link: string, status: SessionStatus): void;
   onFiles?(status: FileStatus): void;
   onHello?(link: string, hello: Hello): void;
+  /** What arrived over the link, after each batch. */
+  onChanges?(link: string, changes: AppChanges[]): void;
   /** The other device removed the link. */
   onUnlinked?(link: string): void;
   timers?: Timers;
@@ -97,6 +99,7 @@ export function createHub(options: HubOptions): Hub {
           passOn(touched, session);
           downloads.check();
         },
+        onChanges: (changes) => options.onChanges?.(link, changes),
         onAvailable: (hash) => downloads.available(link, hash),
         onStatus: (status) => {
           const ended = status.state === 'closed' || status.state === 'failed';

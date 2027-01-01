@@ -17,7 +17,15 @@ import {
   type Hello,
   type Message,
 } from './messages.js';
-import type { FileStore, Pair, RecordRef, SyncStore, Timers, WantedFile } from './store.js';
+import type {
+  AppChanges,
+  FileStore,
+  Pair,
+  RecordRef,
+  SyncStore,
+  Timers,
+  WantedFile,
+} from './store.js';
 import { createTransfer, type FetchResult } from './transfer.js';
 
 /** One `states` message: this many, or this much JSON. */
@@ -57,6 +65,7 @@ export interface SessionOptions {
   onHello(hello: Hello): void;
   /** What arrived and changed something here. */
   onTouched(touched: RecordRef[]): void;
+  onChanges(changes: AppChanges[]): void;
   onStatus(status: SessionStatus): void;
   /** The other device has content it may have lacked before. */
   onAvailable(hash: string): void;
@@ -320,6 +329,7 @@ export function openSession(options: SessionOptions): Session {
         skipped += result.skipped;
         await send({ t: 'applied', count: ++stored });
         if (result.touched.length > 0) options.onTouched(result.touched);
+        if (result.changes.length > 0) options.onChanges(result.changes);
         return;
       }
 

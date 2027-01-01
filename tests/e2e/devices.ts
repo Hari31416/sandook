@@ -24,7 +24,9 @@ export async function linkDevices(a: Page, b: Page, relay: string) {
 }
 
 export const upToDate = (page: Page) =>
-  shown(page.getByRole('region', { name: 'Linked devices' }).getByText('Up to date'));
+  shown(
+    page.getByRole('region', { name: 'Sync', exact: true }).getByText('In sync', { exact: true }),
+  );
 
 export async function openNotes(page: Page) {
   await page
