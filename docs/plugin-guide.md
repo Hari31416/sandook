@@ -23,23 +23,15 @@ Let us build Jotter, which keeps short lines of text. You need Node and pnpm.
 
 ### 1. Set up the folder
 
-The SDK is not on npm yet. If you work inside this repository, make a folder under `plugins/` and add `"@sandook/sdk": "workspace:*"` to its dependencies. Otherwise, build a package file from a copy of this repository:
-
 ```sh
-pnpm install
-pnpm --filter @sandook/sdk run build
-cd packages/sdk && pnpm pack --pack-destination ~/jotter
-```
-
-Then, in your own folder:
-
-```sh
-cd ~/jotter
+mkdir jotter && cd jotter
 pnpm init
 pnpm pkg set type=module
-pnpm add ./sandook-sdk-0.1.0.tgz
+pnpm add @sandook/sdk
 pnpm add -D vite typescript
 ```
+
+If you work inside this repository instead, make the folder under `plugins/` and use `"@sandook/sdk": "workspace:*"`.
 
 The folder will look like this:
 
