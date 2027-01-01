@@ -36,7 +36,8 @@ export function LinkOfferDialog({
               <DialogTitle>Link a device</DialogTitle>
               <DialogDescription>
                 Scan this with the other device, or open Sync settings there and enter the code.
-                Keep this open. The code works once, until {formatDateTime(state.expiresAt)}.
+                Keep this window open until the devices are linked. The code works only once and
+                expires on {formatDateTime(state.expiresAt)}.
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col items-center gap-3">
@@ -56,8 +57,8 @@ export function LinkOfferDialog({
             <DialogHeader>
               <DialogTitle>Link with {state.name || 'an unnamed device'}?</DialogTitle>
               <DialogDescription>
-                It entered your code. Once linked, it gets everything that syncs. Refuse if this is
-                not your device.
+                This device entered your code. Once linked, it will get all your synced data, so
+                refuse if it is not yours.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -70,7 +71,7 @@ export function LinkOfferDialog({
         ) : state?.step === 'linking' ? (
           <DialogHeader>
             <DialogTitle>Linking...</DialogTitle>
-            <DialogDescription>Keep both devices open.</DialogDescription>
+            <DialogDescription>Keep Sandook open on both devices.</DialogDescription>
           </DialogHeader>
         ) : state ? (
           <>

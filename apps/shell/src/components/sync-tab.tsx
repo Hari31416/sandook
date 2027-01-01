@@ -13,15 +13,17 @@ type LinkStatus = SyncStatus['links'][number];
 
 const SECTION = 'flex flex-col gap-4 rounded-lg border border-border bg-card p-5 sm:p-6';
 const REASONS: Record<NonNullable<LinkStatus['reason']>, string> = {
-  relays: 'No relay could be reached. Trying again soon.',
+  relays: 'Could not reach any relay. Sandook will try again soon.',
   blocked:
-    'The devices found each other but could not connect. Try the same Wi-Fi, a TURN server or a sync file.',
-  'update-here': 'The other device has a newer Sandook. Reload this one to update it.',
-  'update-there': 'The other device has an older Sandook. Reload it to update it.',
+    'The devices found each other but could not connect. Try putting both on the same Wi-Fi, or use a TURN server or a sync file.',
+  'update-here': 'The other device has a newer version of Sandook. Reload this page to update.',
+  'update-there':
+    'The other device has an older version of Sandook. Reload Sandook there to update it.',
   'same-device':
-    'Both browsers have the same device ID, because one profile is a copy of the other. They cannot sync.',
-  quota: 'This device is out of storage space. Make room, then turn sync off and on.',
-  error: 'Something went wrong. Trying again soon.',
+    'These two browsers cannot sync, since one profile is a copy of the other and both have the same device ID.',
+  quota:
+    'This device is out of storage space. Free up some space, and then turn sync off and on again.',
+  error: 'Something went wrong. Sandook will try again soon.',
 };
 
 function describeLink(link: LinkStatus): string {
@@ -38,13 +40,13 @@ function describeLink(link: LinkStatus): string {
     default:
       return link.lastSynced === undefined
         ? 'Not connected. Open Sandook on the other device.'
-        : `Not connected. Last in step ${formatDateTime(link.lastSynced)}.`;
+        : `Not connected. Last synced ${formatDateTime(link.lastSynced)}.`;
   }
 }
 
 function describeFiles({ waiting, bytes, broken }: SyncStatus['files']): string | undefined {
   const parts = [
-    ...(waiting > 0 ? [`${plural(waiting, 'file')} (${formatBytes(bytes)}) still to come.`] : []),
+    ...(waiting > 0 ? [`${plural(waiting, 'file')} (${formatBytes(bytes)}) still to arrive.`] : []),
     ...(broken > 0 ? [`${plural(broken, 'file')} arrived damaged twice.`] : []),
   ];
   return parts.join(' ') || undefined;
@@ -193,7 +195,7 @@ export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
                 Linked devices
               </h2>
               <p className="text-sm text-muted-foreground">
-                Devices sync while both have Sandook open.
+                Your devices sync when Sandook is open on both of them.
               </p>
             </div>
             <div className="flex items-center gap-2.5">
@@ -241,8 +243,8 @@ export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
               Not syncing on this device
             </h2>
             <p className="text-sm text-muted-foreground">
-              You cleared these apps here. Syncing one again brings back what your other devices
-              have.
+              You cleared the data of these apps on this device, so they no longer sync here. If you
+              sync an app again, its data will come back from your other devices.
             </p>
           </div>
           <ul className="flex flex-col">
@@ -271,17 +273,18 @@ export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
           <h2 id="link-heading" className="text-lg font-semibold text-foreground">
             {linked ? 'Link another device' : 'Link a device'}
           </h2>
-          <p>Both devices will hold everything that syncs from both of them.</p>
+          <p>Once linked, both devices will have the synced data from each other.</p>
           {linked ? null : (
             <>
               <p>
-                Until you link one, Sandook contacts no one. After that, devices find each other
-                through public Nostr relays and a STUN server from Cloudflare. They see your IP
-                address and when you are online, and relays see which two devices belong together.
+                Sandook uses public Nostr relays and a STUN server from Cloudflare so that your
+                devices can find each other. It does not contact them until you link a device. These
+                servers can see your IP address and when you are online, and the relays can also see
+                which two devices are linked.
               </p>
               <p>
-                Your records and files go straight from device to device, encrypted. They never pass
-                through those servers.
+                Your records and files are encrypted and go directly from one device to the other.
+                They do not pass through these servers.
               </p>
             </>
           )}
@@ -320,7 +323,7 @@ export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
         </form>
         {joining ? (
           <p role="status" className="text-sm text-muted-foreground">
-            Looking for the other device. Confirm the link there.
+            Looking for the other device. Please confirm the link there.
           </p>
         ) : null}
         {joinError ? (
@@ -366,7 +369,7 @@ export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
       <ConfirmDialog
         open={Boolean(unlinking)}
         title={`Unlink ${unlinking?.name ?? ''}`}
-        description="The two devices stop syncing. What was already synced stays on both. If the other one is not connected now, unlink it there too."
+        description="These two devices will stop syncing, but both will keep the data they already have. If the other device is not connected now, unlink it there too."
         confirmLabel="Unlink"
         destructive
         busy={unlinkBusy}

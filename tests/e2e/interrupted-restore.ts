@@ -88,7 +88,7 @@ export function testRestoreCutShort(mode: keyof typeof MODES) {
         page,
         writes,
         () => applyButton(page).click(),
-        () => shown(page.getByText(/^Backup (merged|restored)/)),
+        () => shown(page.getByText(/^The backup has (been merged|replaced)/)),
       );
 
       const next = await chrome.open();

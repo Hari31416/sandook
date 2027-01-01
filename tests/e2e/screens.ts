@@ -127,7 +127,7 @@ export const applyButton = (page: Page) =>
 export async function restore(page: Page, file: string, mode: 'Merge' | 'Replace' = 'Merge') {
   await previewRestore(page, file, mode);
   await applyButton(page).click();
-  await shown(page.getByText(/^(Backup|Sync file) (merged|restored)/));
+  await shown(page.getByText(/^The (backup|sync file) has (been merged|replaced)/));
 }
 
 /** The "Data by app" rows in the storage settings, without the file tools, which have no records. */

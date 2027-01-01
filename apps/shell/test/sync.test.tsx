@@ -111,9 +111,9 @@ describe('sync settings', () => {
   it('say why a code failed, and offer a new one', async () => {
     const { core, user } = open('/settings/sync');
     const offerLink = vi.spyOn(core.sync, 'offerLink');
-    offerLink.mockRejectedValueOnce(new SdkError('denied', 'No relay could be reached.'));
+    offerLink.mockRejectedValueOnce(new SdkError('denied', 'Could not reach any relay.'));
     await user.click(await screen.findByRole('button', { name: 'Show a code' }));
-    expect(await screen.findByText('No relay could be reached.')).toBeInTheDocument();
+    expect(await screen.findByText('Could not reach any relay.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show a new code' }));
     expect(await screen.findByText('Link with Safari on iPhone?')).toBeInTheDocument();
     expect(offerLink).toHaveBeenCalledTimes(2);
@@ -146,7 +146,7 @@ describe('sync settings', () => {
     await user.type(screen.getByLabelText('TURN user name'), 'me');
     await user.type(screen.getByLabelText('TURN password'), 'secret');
     await user.click(screen.getByRole('button', { name: 'Link this device' }));
-    expect(await screen.findByText('No device was found with this code.')).toBeInTheDocument();
+    expect(await screen.findByText('Could not find a device with this code.')).toBeInTheDocument();
     expect(acceptLink.mock.calls[0]?.[1].network).toEqual({
       iceServers: [
         { urls: 'stun:stun.example.com' },
@@ -170,10 +170,10 @@ describe('sync settings', () => {
     });
     expect(await screen.findByText('Sending 3 records')).toBeInTheDocument();
     expect(screen.getByText(/found each other but could not connect/)).toBeInTheDocument();
-    expect(screen.getByText(/older Sandook/)).toBeInTheDocument();
+    expect(screen.getByText(/older version of Sandook/)).toBeInTheDocument();
     expect(screen.getByText('Skipped 1 damaged record.')).toBeInTheDocument();
     expect(screen.getByText(/Open Sandook on the other device/)).toBeInTheDocument();
-    expect(screen.getByText('2 files (2.0 KB) still to come.')).toBeInTheDocument();
+    expect(screen.getByText('2 files (2.0 KB) still to arrive.')).toBeInTheDocument();
   });
 
   it('turn sync off, rename this device, resume an app and unlink', async () => {
@@ -254,7 +254,7 @@ it('exports a sync file with or without content, and merges one', async () => {
   const { core, user } = open('/settings/backup');
   const exportFile = vi.spyOn(core.sync, 'exportFile');
   await user.click(await screen.findByRole('radio', { name: /^Sync file/ }));
-  await user.click(screen.getByRole('switch', { name: 'Include the content of files' }));
+  await user.click(screen.getByRole('switch', { name: 'Include the files themselves' }));
   const [passphrase, restorePassphrase] = screen.getAllByLabelText('Passphrase');
   await user.type(passphrase as HTMLElement, 'secret');
   await user.type(screen.getByLabelText('Confirm passphrase'), 'secret');
@@ -272,5 +272,7 @@ it('exports a sync file with or without content, and merges one', async () => {
   await user.click(screen.getByRole('radio', { name: /^Merge/ }));
   await user.click(screen.getByRole('button', { name: 'Preview restore' }));
   await user.click(await screen.findByRole('button', { name: 'Merge sync file' }));
-  expect(await screen.findByText('Sync file merged into this device.')).toBeInTheDocument();
+  expect(
+    await screen.findByText('The sync file has been merged into this device.'),
+  ).toBeInTheDocument();
 });

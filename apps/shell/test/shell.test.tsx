@@ -108,7 +108,7 @@ describe('Sandook shell', () => {
     cleanups.push(ctx.cleanupShell);
 
     expect(await screen.findByRole('heading', { name: 'Your trunk is empty' })).toBeInTheDocument();
-    expect(screen.queryByText(/clear your stored data/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/delete your Sandook data/i)).not.toBeInTheDocument();
   });
 
   it('asks for persistence only once data exists and keeps it dismissed after Not now', async () => {
@@ -116,10 +116,14 @@ describe('Sandook shell', () => {
     const ctx = setupShell('/', { persistence: 'not-persisted' });
     cleanups.push(ctx.cleanupShell);
 
-    expect(await screen.findByText(/This browser may clear your stored data/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/This browser might delete your Sandook data/i),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(screen.queryByText(/This browser may clear your stored data/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/This browser might delete your Sandook data/i),
+    ).not.toBeInTheDocument();
 
     // Navigating and receiving watch updates must not re-show it in the same session.
     act(() => {
@@ -127,18 +131,22 @@ describe('Sandook shell', () => {
       ctx.core.set({ persistence: 'not-persisted' });
     });
     await screen.findByRole('heading', { name: 'Settings' });
-    expect(screen.queryByText(/This browser may clear your stored data/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/This browser might delete your Sandook data/i),
+    ).not.toBeInTheDocument();
   });
 
-  it('requests persistence when Ask the browser to keep it is clicked', async () => {
+  it('requests persistence when Ask the browser to keep my data is clicked', async () => {
     const user = userEvent.setup();
     const ctx = setupShell('/', { persistence: 'not-persisted' });
     cleanups.push(ctx.cleanupShell);
 
-    await user.click(await screen.findByRole('button', { name: 'Ask the browser to keep it' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Ask the browser to keep my data' }),
+    );
     await waitFor(() => {
       expect(
-        screen.queryByText(/This browser may clear your stored data/i),
+        screen.queryByText(/This browser might delete your Sandook data/i),
       ).not.toBeInTheDocument();
     });
   });
@@ -149,11 +157,13 @@ describe('Sandook shell', () => {
     cleanups.push(ctx.cleanupShell);
     vi.spyOn(ctx.core.storage, 'requestPersistence').mockResolvedValue('not-persisted');
 
-    await user.click(await screen.findByRole('button', { name: 'Ask the browser to keep it' }));
-    expect(await screen.findByText(/The browser said no for now/)).toBeInTheDocument();
+    await user.click(
+      await screen.findByRole('button', { name: 'Ask the browser to keep my data' }),
+    );
+    expect(await screen.findByText(/The browser did not agree for now/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Make a backup' }));
     expect(await screen.findByRole('heading', { name: 'Export' })).toBeInTheDocument();
-    expect(screen.queryByText(/The browser said no for now/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The browser did not agree for now/)).not.toBeInTheDocument();
   });
 
   it('shows Needs attention only when conflicts or held records exist and keeps conflict rows clean', async () => {
@@ -343,7 +353,7 @@ describe('Sandook shell', () => {
     const exportSpy = vi.spyOn(ctx.core.backup, 'export');
 
     await screen.findByRole('heading', { name: 'Export' });
-    expect(screen.getByText(/A lost passphrase cannot be recovered/i)).toBeInTheDocument();
+    expect(screen.getByText(/the file cannot be opened without it/i)).toBeInTheDocument();
 
     const passInput = screen.getAllByLabelText('Passphrase')[0] as HTMLInputElement;
     const confirmInput = screen.getByLabelText('Confirm passphrase');
@@ -379,7 +389,7 @@ describe('Sandook shell', () => {
     await user.type(restorePass, 'wrong');
     await user.click(screen.getByRole('radio', { name: /Replace/i }));
     expect(
-      screen.getAllByText(/A later sync brings back newer data from other devices/i).length,
+      screen.getAllByText(/newer data from your other devices will come back/i).length,
     ).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: /Preview restore/i }));
@@ -392,7 +402,7 @@ describe('Sandook shell', () => {
     expect(await screen.findByRole('heading', { name: 'Restore preview' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Replace wipes this device before restoring. A later sync brings back newer data from other devices.',
+        'This will delete everything on this device before restoring the backup. If you sync later, newer data from your other devices will come back.',
       ),
     ).toBeInTheDocument();
 

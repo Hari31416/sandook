@@ -46,7 +46,7 @@ export function PluginOfferDialog({
           </DialogTitle>
           <DialogDescription>
             {offerCtx?.offer.kind === 'move'
-              ? 'Moving this plugin carries its stored records and file access to the new URL.'
+              ? 'The plugin will keep its records and file access at the new URL.'
               : offerCtx?.offer.kind === 'update' && offerCtx.previousVersion
                 ? `Version ${offerCtx.previousVersion} to ${offerCtx.offer.manifest.version}.`
                 : `Version ${offerCtx?.offer.manifest.version ?? ''}.`}
@@ -73,8 +73,8 @@ export function PluginOfferDialog({
 
             {offerCtx.offer.ignored?.length ? (
               <p className="text-muted-foreground">
-                This version of Sandook does not know these parts of the plugin, and ignores them:{' '}
-                {offerCtx.offer.ignored.join(', ')}.
+                This version of Sandook does not support these parts of the plugin, so it will
+                ignore them: {offerCtx.offer.ignored.join(', ')}.
               </p>
             ) : null}
 
@@ -84,7 +84,8 @@ export function PluginOfferDialog({
               </p>
               {(offerCtx.offer.manifest.permissions ?? []).length === 0 ? (
                 <p className="text-muted-foreground">
-                  No extra permissions requested. This plugin can only read and write its own data.
+                  This plugin does not need any extra permissions. It can only read and write its
+                  own data.
                 </p>
               ) : (
                 <ul className="divide-y divide-border rounded-md border border-border">

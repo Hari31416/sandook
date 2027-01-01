@@ -60,7 +60,7 @@ export function ConflictView({
             This note has multiple versions
           </h2>
           <p className="text-sm text-muted-foreground">
-            Nothing is lost until you choose a version to keep or save a combined note below.
+            All versions are kept until you choose one or save a combined note below.
           </p>
         </div>
         {onClose ? (

@@ -62,7 +62,7 @@ export function fakeSync({
       await gate();
       if (signal.aborted) throw new SdkError('cancelled');
       if (code.trim().toUpperCase() !== FAKE_CODE) {
-        throw new SdkError('denied', 'No device was found with this code.');
+        throw new SdkError('denied', 'Could not find a device with this code.');
       }
       return add('Chrome on macOS');
     },

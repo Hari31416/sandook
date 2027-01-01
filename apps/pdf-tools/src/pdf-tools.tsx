@@ -66,7 +66,7 @@ export function PdfTools({ sdk }: { sdk: Sdk }) {
               need={
                 selected.length > 1 && onlyPdfs
                   ? undefined
-                  : 'Choose two or more PDFs, in the order you want them.'
+                  : 'Choose two or more PDFs in the order you want them.'
               }
               onRun={() =>
                 run(async (files) => {
@@ -92,7 +92,7 @@ export function PdfTools({ sdk }: { sdk: Sdk }) {
                 })
               }
             >
-              <Field label="Pages" hint="The original keeps all its pages.">
+              <Field label="Pages" hint="The original PDF will not change.">
                 {(props) => (
                   <Input
                     {...props}
@@ -113,7 +113,7 @@ export function PdfTools({ sdk }: { sdk: Sdk }) {
               need={
                 first && onlyPictures
                   ? undefined
-                  : 'Choose pictures, in the order you want them. Each gets a page.'
+                  : 'Choose pictures in the order you want them. Each picture will be on its own page.'
               }
               onRun={() =>
                 run(async (files) => {
@@ -152,7 +152,7 @@ export function PdfTools({ sdk }: { sdk: Sdk }) {
               }
             >
               <Choices
-                label="How much the photos lose"
+                label="How much to compress the photos"
                 options={LEVELS}
                 value={level}
                 onChange={setLevel}

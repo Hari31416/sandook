@@ -27,7 +27,7 @@ export function PersistenceBanner({
         <p>
           {refused
             ? PERSISTENCE_REFUSED
-            : 'This browser may clear your stored data when disk space runs low.'}
+            : 'This browser might delete your Sandook data when disk space is low.'}
         </p>
         {error ? <p className="text-xs text-destructive">{error}</p> : null}
       </div>
@@ -36,7 +36,7 @@ export function PersistenceBanner({
           <Button onClick={onBackup}>Make a backup</Button>
         ) : (
           <Button onClick={onRequest} disabled={busy}>
-            {busy ? 'Requesting...' : 'Ask the browser to keep it'}
+            {busy ? 'Requesting...' : 'Ask the browser to keep my data'}
           </Button>
         )}
         <Button variant="ghost" onClick={onDismiss} disabled={busy}>

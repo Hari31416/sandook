@@ -70,7 +70,7 @@ function Row({ file, shelf, place }: { file: FileInfo; shelf: FileShelf; place: 
         <span className="min-w-0">
           <span className="block truncate font-medium text-foreground">{file.name}</span>
           <span className="block text-sm text-muted-foreground">
-            {file.here ? formatBytes(file.size) : 'Still on your other device'}
+            {file.here ? formatBytes(file.size) : 'Not on this device yet'}
           </span>
         </span>
         {shelf.made.has(file.id) ? <Badge variant="success">New</Badge> : null}

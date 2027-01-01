@@ -103,7 +103,7 @@ export function ImageTools({ sdk }: { sdk: Sdk }) {
                 </Field>
               </div>
               <p className="text-sm text-muted-foreground">
-                Leave one empty to keep the proportions.
+                Leave one of them empty to keep the proportions.
               </p>
             </ToolForm>
           </TabsContent>

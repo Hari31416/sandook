@@ -51,7 +51,7 @@ describe('the example plugin', () => {
   it('installs from its URL, with the permissions it was shown to ask', async () => {
     await allowInstall(page);
     const dialog = await offer(page, first);
-    await shown(dialog.getByText('No extra permissions requested.'));
+    await shown(dialog.getByText('This plugin does not need any extra permissions.'));
     await shown(dialog.getByText(`URL: ${first}`));
     expect(await dialog.getByRole('listitem').count()).toBe(0);
     await dialog.getByRole('button', { name: 'Install plugin' }).click();
@@ -156,7 +156,7 @@ describe('the example plugin', () => {
     await shown(dialog.getByText(`From: ${first}`));
     await shown(dialog.getByText(`To: ${moved}`));
     await dialog.getByRole('button', { name: 'Approve move' }).click();
-    await shown(page.getByText('Moved Habits and carried its data over.'));
+    await shown(page.getByText('Moved Habits along with its data.'));
     expect(await installed(page).count()).toBe(1);
     await shown(installed(page).getByText(moved));
     await expectHabits(await openHabits(page), DATA);

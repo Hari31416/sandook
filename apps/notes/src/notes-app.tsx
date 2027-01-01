@@ -860,7 +860,9 @@ export function NotesApp({ sdk, saver: providedSaver }: { sdk: Sdk; saver?: Note
       if (!mountedRef.current) return;
       if (err instanceof SdkError && err.code === 'stale') {
         await loadVersionsForCompare(current.id, true);
-        setConflictError('Another change arrived. Review the updated versions below.');
+        setConflictError(
+          'This note changed again in the meantime. Please review the updated versions below.',
+        );
       } else {
         setConflictError(errorText(err, 'Could not save the resolved note.'));
       }

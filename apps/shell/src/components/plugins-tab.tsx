@@ -176,7 +176,7 @@ export function PluginsTab({
           ? `Installed ${doneName}.`
           : doneKind === 'update'
             ? `Updated ${doneName}.`
-            : `Moved ${doneName} and carried its data over.`,
+            : `Moved ${doneName} along with its data.`,
       );
       onDataChanged();
     } catch (err) {
@@ -234,10 +234,10 @@ export function PluginsTab({
               Allow installing plugins
             </Label>
             <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Plugins run third-party code from a URL inside an isolated frame. Sandook blocks
-              network access and checks permissions on every call, but browser isolation has not
-              been verified on every browser and host yet. Only turn this on for plugins you trust.
-              Turning it off leaves installed plugins running.
+              Plugins are apps made by other people, and they run from a URL. Sandook isolates them,
+              blocks their network access and checks their permissions. But this isolation has not
+              been tested on every browser yet, so only install plugins you trust. If you turn this
+              off, the plugins you already have will keep running.
             </p>
           </div>
           <Switch

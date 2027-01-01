@@ -89,7 +89,7 @@ it('finishes a file after the sender was closed halfway, without starting over',
   expect(rest).toBeLessThan(SIZE - kept + 10 * MB);
 
   await goTo(b, 'Sync');
-  await expect.poll(() => b.getByText(/still to come/).count()).toBe(0);
+  await expect.poll(() => b.getByText(/still to arrive/).count()).toBe(0);
   await openNotes(b);
   await b
     .getByRole('list', { name: 'Notes' })

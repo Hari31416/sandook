@@ -86,9 +86,9 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
       if (err instanceof SdkError && err.code === 'denied') {
         setRestoreError('Wrong passphrase.');
       } else if (err instanceof SdkError && err.code === 'invalid') {
-        setRestoreError('This file is damaged or not from Sandook.');
+        setRestoreError('This file is damaged, or it was not made by Sandook.');
       } else if (err instanceof SdkError && err.code === 'unsupported') {
-        setRestoreError('A sync file can only be merged. Choose Merge.');
+        setRestoreError('A sync file can only be merged, so please choose Merge.');
       } else {
         setRestoreError(errorMessage(err, 'Could not read this file.'));
       }
@@ -121,10 +121,10 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
       setRestorePass('');
       setRestoreNotice(
         mode === 'replace'
-          ? 'Backup restored by replacing this device. A later sync brings back newer data from other devices.'
+          ? 'The backup has replaced the data on this device. If you sync later, newer data from your other devices will come back.'
           : preview.kind === 'sync'
-            ? 'Sync file merged into this device.'
-            : 'Backup merged into this device.',
+            ? 'The sync file has been merged into this device.'
+            : 'The backup has been merged into this device.',
       );
       onDataChanged();
     } catch (err) {
@@ -145,8 +145,8 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
             Export
           </h2>
           <p className="max-w-xl text-sm text-muted-foreground">
-            Saves an encrypted copy of your records and files. A lost passphrase cannot be
-            recovered.
+            Save your data as an encrypted file. Keep the passphrase safe, since the file cannot be
+            opened without it.
           </p>
         </div>
 
@@ -162,18 +162,18 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
               {
                 value: 'backup',
                 label: 'Backup',
-                hint: 'Everything on this device, including plugins, to restore later.',
+                hint: 'A full copy of this device, including plugins. Use it to get your data back later.',
               },
               {
                 value: 'sync',
                 label: 'Sync file',
-                hint: 'What your devices share, to merge on another one without a network. Carry one each way to bring both in step.',
+                hint: 'Use this to sync two devices without a network. Export a file on each device and import it on the other one.',
               },
             ]}
           />
           {exportKind === 'sync' ? (
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor={contentId}>Include the content of files</Label>
+              <Label htmlFor={contentId}>Include the files themselves</Label>
               <Switch id={contentId} checked={withContent} onCheckedChange={setWithContent} />
             </div>
           ) : null}
@@ -229,8 +229,7 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
             Restore backup
           </h2>
           <p className="max-w-xl text-sm text-muted-foreground">
-            Reads a backup or a sync file and shows what it would change. Nothing changes until you
-            confirm.
+            Choose a backup or a sync file. You will see what it changes before anything is saved.
           </p>
         </div>
 
@@ -268,12 +267,12 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
                 {
                   value: 'merge',
                   label: 'Merge (default)',
-                  hint: 'Combines the file with what is already on this device.',
+                  hint: 'Adds the data from the file to what is already on this device.',
                 },
                 {
                   value: 'replace',
                   label: 'Replace',
-                  hint: 'Wipes this device first. Only for backups. A later sync brings back newer data from other devices.',
+                  hint: 'Deletes everything on this device first, and then restores the backup. It does not work with sync files. If you sync later, newer data from your other devices will come back.',
                   destructive: true,
                 },
               ]}
@@ -315,8 +314,8 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
 
             {preview.mode === 'replace' ? (
               <p className="rounded-md border border-destructive/40 bg-destructive-soft px-3 py-2 text-sm text-destructive">
-                Replace wipes this device before restoring. A later sync brings back newer data from
-                other devices.
+                This will delete everything on this device before restoring the backup. If you sync
+                later, newer data from your other devices will come back.
               </p>
             ) : null}
 

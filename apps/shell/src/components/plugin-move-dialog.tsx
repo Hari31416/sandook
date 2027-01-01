@@ -39,7 +39,8 @@ export function PluginMoveDialog({
         <DialogHeader>
           <DialogTitle>Move {target?.manifest.name}</DialogTitle>
           <DialogDescription>
-            Enter the new manifest URL. Data stays attached only after you approve the move.
+            Enter the new manifest URL. You can review the move before its data is moved to the new
+            URL.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-3">

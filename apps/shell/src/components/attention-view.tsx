@@ -17,9 +17,7 @@ export function AttentionView({
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
         <h1 className="font-display text-4xl text-foreground">Needs attention</h1>
         <div className="flex flex-col items-start gap-4 rounded-lg border border-border bg-card p-6">
-          <p className="text-sm text-muted-foreground">
-            There are no conflicts or held records right now.
-          </p>
+          <p className="text-sm text-muted-foreground">There is nothing to review right now.</p>
           <Button variant="outline" onClick={() => onNavigate({ view: 'launcher' })}>
             Back to apps
           </Button>
@@ -33,7 +31,7 @@ export function AttentionView({
       <header className="flex flex-col gap-1">
         <h1 className="font-display text-4xl text-foreground">Needs attention</h1>
         <p className="text-sm text-muted-foreground">
-          A quick check-in on edits or records that need your say.
+          Sandook could not apply these changes on its own, so please review them.
         </p>
       </header>
 
@@ -110,13 +108,13 @@ export function AttentionView({
                         </span>
                       </>
                     )}{' '}
-                    stamped this change more than 5 minutes ahead. It applies on{' '}
+                    has a clock that is more than 5 minutes ahead, so this change will be applied on{' '}
                     {formatDateTime(item.reason.appliesAt)}.
                   </p>
                 ) : item.reason.kind === 'newer-version' ? (
                   <p className="text-sm text-muted-foreground">
-                    Written with schema version {item.reason.version}. Update {item.appName} to
-                    apply it.
+                    This change was made with a newer version of {item.appName} (schema version{' '}
+                    {item.reason.version}). Update the app to apply it.
                   </p>
                 ) : (
                   <div className="flex flex-col gap-1">

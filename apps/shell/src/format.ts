@@ -63,19 +63,19 @@ export function formatMimeLabel(mime: string): string {
 const PERMISSION_LABELS: Readonly<Record<Permission, { title: string; detail: string }>> = {
   'search.all': {
     title: 'Search all apps',
-    detail: 'Read matching titles and snippets across every installed app.',
+    detail: 'Read the titles and snippets of search results from all your installed apps.',
   },
   'ai.ocr': {
     title: 'Read text from images and PDFs',
-    detail: 'Send files it can access to the model you pick for text extraction.',
+    detail: 'Send the files it can access to the model you choose, to extract text from them.',
   },
   'ai.embed': {
     title: 'Create search embeddings',
-    detail: 'Send text to the embedding model you pick.',
+    detail: 'Send text to the embedding model you choose.',
   },
   'ai.generate': {
     title: 'Generate text',
-    detail: 'Send prompts to the language model you pick.',
+    detail: 'Send prompts to the language model you choose.',
   },
 };
 
@@ -94,7 +94,7 @@ export function errorMessage(error: unknown, fallback = 'The operation failed.')
       case 'not-found':
         return 'The requested item was not found.';
       case 'stale':
-        return 'The record changed since it was read. Reload and try again.';
+        return 'This record has changed since you opened it. Please reload and try again.';
       case 'not-here':
         return 'This file is on another device and has not arrived here yet.';
       case 'quota':
@@ -133,4 +133,4 @@ export function isApplePlatform(): boolean {
 
 /** Browsers decide this themselves, often without asking, so a refusal has to be said out loud. */
 export const PERSISTENCE_REFUSED =
-  'The browser said no for now. It decides this by itself, and may agree once you have used Sandook for a while. Until then, a backup keeps your data safe.';
+  'The browser did not agree for now. It decides this on its own, and it might agree once you have used Sandook for some time. Until then, please keep a backup.';

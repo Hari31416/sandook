@@ -24,13 +24,13 @@ export function AllowMoreStorageDialog({
         <DialogHeader>
           <DialogTitle>Storage limit reached</DialogTitle>
           <DialogDescription>
-            {appName} has used {formatBytes(usedBytes)}, reaching the plugin storage limit. Allow it
-            to keep writing data on this device?
+            {appName} has used {formatBytes(usedBytes)}, which is the storage limit for a plugin. Do
+            you want to let it store more data on this device?
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onDecision(false)}>
-            Stop writes
+            Do not allow
           </Button>
           <Button onClick={() => onDecision(true)}>Allow more storage</Button>
         </DialogFooter>

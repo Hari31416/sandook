@@ -57,7 +57,7 @@ it('leaves one plugin with all its data, wherever it was cut', async () => {
       page,
       writes,
       () => approve.click(),
-      () => shown(page.getByText('Moved Habits and carried its data over.')),
+      () => shown(page.getByText('Moved Habits along with its data.')),
     );
 
     const next = await chrome.open('/settings/plugins');

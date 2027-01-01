@@ -120,7 +120,7 @@ export function AppHost({
       >
         <h1 className="font-display text-3xl text-foreground">{app.manifest.name}</h1>
         <p className="text-sm text-muted-foreground">
-          Updating stored records for this app. It will open when the migration finishes.
+          Updating the data of this app. It will open once this is done.
         </p>
       </div>
     );
@@ -154,8 +154,8 @@ export function AppHost({
           role="alert"
           className="rounded-md border border-warning/40 bg-warning-soft p-4 text-sm text-warning"
         >
-          This browser lacks the isolation headers Sandook requires for external plugins, so this
-          plugin will not run here. Use Chrome or Edge 152 or newer.
+          This browser cannot isolate plugins, so this plugin will not run here. Please use Chrome
+          or Edge 152 or newer.
         </div>
         <div>
           <Button variant="outline" onClick={onBack}>
@@ -172,7 +172,7 @@ export function AppHost({
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-10 sm:px-8">
         <h1 className="font-display text-3xl text-foreground">{app.manifest.name}</h1>
         <p className="text-sm text-muted-foreground">
-          This app runs actions in the background and does not have a screen of its own.
+          This app works in the background, so it does not have a screen of its own.
         </p>
         <div>
           <Button variant="outline" onClick={onBack}>

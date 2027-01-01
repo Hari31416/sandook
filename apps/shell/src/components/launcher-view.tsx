@@ -179,8 +179,9 @@ export function LauncherView({
             Your trunk is empty
           </h1>
           <p className="text-lg leading-relaxed text-muted-foreground">
-            Sandook holds small apps that share files, models and search on this device. Nothing
-            leaves the device unless you turn on a feature that says so.
+            Sandook is a collection of small apps that share files, models and search on this
+            device. Your data stays on this device unless you turn on a feature that sends it
+            somewhere, and that feature will tell you so.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">

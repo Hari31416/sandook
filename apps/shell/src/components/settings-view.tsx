@@ -49,7 +49,7 @@ function AppearanceTab({
           onChange={(event) => onChangePersonal({ name: event.target.value })}
         />
         <p id="personal-name-hint" className="text-sm text-muted-foreground">
-          Used to greet you on the home screen. It stays in this browser.
+          We use this to greet you on the home screen. It is saved only in this browser.
         </p>
       </section>
 

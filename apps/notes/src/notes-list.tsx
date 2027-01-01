@@ -149,7 +149,7 @@ export function NotesList({
           <div className="flex flex-col gap-1 px-3 py-2">
             <p className="font-medium text-foreground">No notes yet.</p>
             <p className="text-sm text-muted-foreground">
-              Start a fresh page with the button above.
+              Use the button above to write a new note.
             </p>
           </div>
         ) : (

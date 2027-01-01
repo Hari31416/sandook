@@ -74,16 +74,19 @@ const OFFLINE: ConnectionStatus = { state: 'offline', waiting: 0, skipped: 0 };
 
 const messages: Record<Exclude<PairingProblem, 'cancelled'>, string> = {
   refused: 'The other device refused the link.',
-  expired: 'No device was found with this code. Codes work once and for 10 minutes.',
-  'second-device': 'Another device used the same code, so nothing was linked. Make a new code.',
+  expired:
+    'Could not find a device with this code. A code works only once and expires after 10 minutes.',
+  'second-device':
+    'Another device used the same code, so nothing was linked. Please create a new code.',
   'same-device':
-    'Both browsers have the same device ID, because one profile is a copy of the other. They cannot sync.',
-  'update-here': 'The other device has a newer Sandook. Reload this one to update it.',
-  'update-there': 'The other device has an older Sandook. Reload it to update it.',
-  relays: 'No relay could be reached. Check the network and the relay addresses.',
+    'These two browsers cannot sync, since one profile is a copy of the other and both have the same device ID.',
+  'update-here': 'The other device has a newer version of Sandook. Reload this page to update.',
+  'update-there':
+    'The other device has an older version of Sandook. Reload Sandook there to update it.',
+  relays: 'Could not reach any relay. Check your network and the relay addresses.',
   blocked:
-    'The devices found each other but could not connect. Try the same Wi-Fi, a TURN server or a sync file.',
-  lost: 'The connection was lost before the link was made. Try again.',
+    'The devices found each other but could not connect. Try putting both on the same Wi-Fi, or use a TURN server or a sync file.',
+  lost: 'The connection was lost before the devices were linked. Please try again.',
 };
 
 function pairingError(error: unknown): unknown {

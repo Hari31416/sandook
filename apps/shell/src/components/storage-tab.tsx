@@ -189,15 +189,15 @@ export function StorageTab({
             </h2>
             <p className="max-w-xl text-sm text-muted-foreground">
               {persistence === 'persisted'
-                ? 'The browser agreed not to clear this site automatically when disk space runs low.'
+                ? 'The browser will not clear your Sandook data on its own, even when disk space is low.'
                 : persistence === 'not-persisted'
-                  ? 'The browser may clear everything stored for this site when disk space runs low. Export encrypted backups regularly.'
-                  : 'This browser does not report or grant persistent storage.'}
+                  ? 'The browser might delete your Sandook data when disk space is low, so please export a backup regularly.'
+                  : 'This browser does not say if it will keep your data, so please export a backup regularly.'}
             </p>
           </div>
           {persistence === 'not-persisted' ? (
             <Button variant="outline" onClick={() => void requestPersist()} disabled={persistBusy}>
-              {persistBusy ? 'Requesting...' : 'Ask the browser to keep it'}
+              {persistBusy ? 'Requesting...' : 'Ask the browser to keep my data'}
             </Button>
           ) : null}
         </div>
@@ -222,8 +222,8 @@ export function StorageTab({
             Data by app
           </h2>
           <p className="text-sm text-muted-foreground">
-            Clearing an app deletes its records and ends its access to files. Files no other app
-            uses move to unused files below.
+            Clearing an app deletes its records and removes its access to files. Files that no other
+            app uses will appear under Unused files below.
           </p>
         </div>
 
@@ -300,7 +300,7 @@ export function StorageTab({
               Unused files
             </h2>
             <p className="text-sm text-muted-foreground">
-              Files that no installed or removed app can reach.
+              No app uses these files, so you can delete them to free up space.
             </p>
           </div>
           {unused.length > 1 ? (
@@ -376,7 +376,7 @@ export function StorageTab({
                 confirm.installed ? ' The app stays installed.' : ' The app is not installed.'
               }`
             : confirm
-              ? `Erases ${confirm.label} (${formatBytes(confirm.bytes)}) from this device. No app can reach ${
+              ? `Erases ${confirm.label} (${formatBytes(confirm.bytes)}) from this device. No app uses ${
                   confirm.ids.length === 1 ? 'it' : 'them'
                 }.`
               : ''
@@ -400,12 +400,12 @@ export function StorageTab({
               {
                 value: 'here',
                 label: 'On this device',
-                hint: 'The app stops syncing here. Turning that on again in Sync settings brings the data back.',
+                hint: 'The app will also stop syncing on this device. You can sync it again from Sync settings, and the data will come back.',
               },
               {
                 value: 'everywhere',
                 label: 'On every device',
-                hint: 'Your other devices delete it the next time they sync.',
+                hint: 'Your other devices will also delete this data the next time they sync.',
               },
             ]}
           />

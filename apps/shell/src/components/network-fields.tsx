@@ -52,8 +52,9 @@ export function NetworkFields({
       <summary className="cursor-pointer font-medium text-foreground">Use your own servers</summary>
       <div className="flex flex-col gap-3.5 pt-3">
         <p className="text-muted-foreground">
-          Both devices need the same relays. The QR code carries them. If you type the code, type
-          them on the other device too. To change them later, link again.
+          Both devices need to use the same relays. The QR code already includes them, but if you
+          type the code, you need to enter the relays on the other device too. To change them later,
+          you will have to link the devices again.
         </p>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-relays`}>Relays, one per line</Label>
