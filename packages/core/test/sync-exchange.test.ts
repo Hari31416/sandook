@@ -83,6 +83,9 @@ describe('two devices', () => {
       await b.store.records(APP).put('both', `b${i}`, data('b'));
     }
     for (let messages = 1; messages < 12; messages += 2) {
+      // Something new each time: devices that are already the same need only 10 messages.
+      await a.store.records(APP).put('plain', `new${messages}`, data('a'));
+      await b.store.records(APP).put('both', `new${messages}`, data('b'));
       const line = wire(a, b);
       await vi.waitFor(() => expect(line.log.length).toBeGreaterThanOrEqual(messages), 3000);
       line.drop();
@@ -90,8 +93,8 @@ describe('two devices', () => {
     }
     wire(a, b);
     await settled([a, b]);
-    expect(await titles(b.store)).toHaveLength(30);
-    expect(await titles(a.store, 'both')).toHaveLength(30);
+    expect(await titles(b.store)).toHaveLength(36);
+    expect(await titles(a.store, 'both')).toHaveLength(36);
   });
 });
 
