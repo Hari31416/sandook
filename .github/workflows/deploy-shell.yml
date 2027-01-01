@@ -1,0 +1,63 @@
+# Puts the shell on Cloudflare when a tag such as shell-v0.2.0 is pushed. It needs the secrets
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and the variable SANDOOK_DOMAIN.
+name: deploy-shell
+
+on:
+  push:
+    tags: ['shell-v*']
+
+permissions:
+  contents: read
+
+concurrency: deploy-shell
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check that the tag fits the version and is on main
+        run: |
+          version="$(jq -r .version apps/shell/package.json)"
+          if [ "$GITHUB_REF_NAME" != "shell-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but apps/shell/package.json has $version."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tagged commit is not on main."
+            exit 1
+          fi
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          require-lockfile: true
+      - run: make check
+      - run: pnpm --filter @sandook/shell run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shell
+          path: apps/shell/dist
+          if-no-files-found: error
+
+  # On its own, so that no project dependency or test sees the Cloudflare token.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v8
+        with:
+          name: shell
+          path: apps/shell/dist
+      - run: npm install --global wrangler@4.147.0
+      - run: wrangler deploy --domain "${SANDOOK_DOMAIN:?Set the SANDOOK_DOMAIN variable on GitHub}"
+        working-directory: apps/shell
+        env:
+          SANDOOK_DOMAIN: ${{ vars.SANDOOK_DOMAIN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
