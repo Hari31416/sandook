@@ -44,8 +44,9 @@ test-browser: ## Run the browser tests on the installed Chrome
 test-e2e: ## Run the end-to-end tests of the built shell on the installed Chrome
 	pnpm exec vitest run --config tests/e2e/vitest.config.ts
 
-check: ## Format check, lint, type-check and test, in parallel
-	$(MAKE) -j4 format-check lint typecheck test
+check: ## Format check, lint, type-check, then test, on at most 6 cores
+	$(MAKE) -j3 format-check lint typecheck
+	$(MAKE) test
 
 hooks: ## Install the pre-commit hooks
 	uvx pre-commit install
