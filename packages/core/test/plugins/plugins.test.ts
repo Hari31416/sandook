@@ -198,6 +198,26 @@ describe('update, move and remove', () => {
     expect((await store.get(URL_A))?.grants).toEqual(['search.all', 'ai.ocr']);
   });
 
+  it('names the hosts that are new or have another reason', async () => {
+    const { plugins, served, install, store } = await setup();
+    const access = (host: string, why: string) => ({ host, why });
+    const rates = access('rates.example', 'Gets rates');
+    served.set(URL_A, manifest({ network: [rates, access('maps.example', 'Shows a map')] }));
+    expect((await plugins.offerInstall(URL_A)).hostChanges).toEqual({
+      'rates.example': 'added',
+      'maps.example': 'added',
+    });
+    await install();
+
+    const network = [rates, access('maps.example', 'Saves places'), access('new.example', 'News')];
+    served.set(URL_A, manifest({ network }));
+    const offer = await plugins.offerUpdate(URL_A);
+    expect(offer?.hostChanges).toEqual({ 'maps.example': 'changed', 'new.example': 'added' });
+    expect((await store.get(URL_A))?.manifest.network).toHaveLength(2);
+    await plugins.accept(offer?.id ?? '');
+    expect((await store.get(URL_A))?.manifest.network).toEqual(network);
+  });
+
   it('notices changed code under the same version', async () => {
     const { plugins, served, install } = await setup();
     await install();

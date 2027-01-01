@@ -234,10 +234,10 @@ export function PluginsTab({
               Allow installing plugins
             </Label>
             <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Plugins are apps made by other people, and they run from a URL. Sandook isolates them,
-              blocks their network access and checks their permissions. But this isolation has not
-              been tested on every browser yet, so only install plugins you trust. If you turn this
-              off, the plugins you already have will keep running.
+              Plugins are apps made by other people, and they run from a URL. Sandook isolates them
+              and checks their permissions, and they can only contact the websites you approve. But
+              this isolation has not been tested on every browser yet, so only install plugins you
+              trust. If you turn this off, the plugins you already have will keep running.
             </p>
           </div>
           <Switch
@@ -310,7 +310,10 @@ export function PluginsTab({
         ) : (
           <ul className="flex flex-col">
             {plugins.map((plugin) => {
-              const permissions = plugin.manifest.permissions ?? [];
+              const permissions = [
+                ...(plugin.manifest.permissions ?? []).map((p) => describePermission(p).title),
+                ...(plugin.manifest.network ?? []).map(({ host }) => `Contact ${host}`),
+              ];
               const busy = actionBusyKey === plugin.key;
               return (
                 <li key={plugin.key} className="flex flex-col gap-3 border-t border-border py-3">
@@ -350,11 +353,9 @@ export function PluginsTab({
                           {plugin.manifest.description}
                         </p>
                       ) : null}
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 [overflow-wrap:anywhere] text-xs text-muted-foreground">
                         Permissions:{' '}
-                        {permissions.length > 0
-                          ? permissions.map((p) => describePermission(p).title).join(', ')
-                          : 'Own data only'}
+                        {permissions.length > 0 ? permissions.join(', ') : 'Own data only'}
                       </p>
                     </div>
                   </div>

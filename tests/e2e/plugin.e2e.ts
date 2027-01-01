@@ -207,6 +207,75 @@ describe('the example plugin', () => {
   });
 });
 
+describe('a plugin that names a host', () => {
+  const HOST = 'api.example.com';
+  const askThenShow = (code: string) => `${code}
+    const mountHabits = sandookPlugin.mount;
+    sandookPlugin.mount = (root, sdk) => {
+      const stop = mountHabits(root, sdk);
+      const ask = (url) => sdk.net.fetch(url, { headers: { 'X-Key': 'k' } }).then(
+        async ({ status, body }) => status + ' ' + (await body.text()),
+        (error) => error.code,
+      );
+      const direct = fetch('https://${HOST}/direct').then(() => 'open', () => 'blocked');
+      Promise.all([
+        ask('https://${HOST}/rates'), ask('https://${HOST}/moved'),
+        ask('https://${HOST}/closed'), ask('https://other.example.com/'), direct,
+      ]).then((all) => {
+        const out = document.createElement('output');
+        out.textContent = all.join(', ');
+        document.body.append(out);
+      });
+      return stop;
+    };`;
+
+  it('reaches that host through the shell, and nothing else', async () => {
+    const asked: string[] = [];
+    await chrome.context.route(/^https:\/\/[a-z]+\.example\.com\//, async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      asked.push(`${request.method()} ${new URL(request.url()).host}${path}`);
+      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'x-key' };
+      if (path === '/closed') {
+        // Left out, Playwright would add a header that allows it.
+        const other = { ...cors, 'Access-Control-Allow-Origin': 'https://elsewhere.example' };
+        return route.fulfill({ headers: other, body: 'no CORS' });
+      }
+      if (path === '/moved') {
+        return route.fulfill({ status: 302, headers: { ...cors, Location: '/rates' } });
+      }
+      return route.fulfill({ headers: cors, body: 'rates' });
+    });
+    const url = await author.publish('online', {
+      manifest: { id: 'online', name: 'Online', network: [{ host: HOST, why: 'Gets rates' }] },
+      ui: askThenShow,
+    });
+    const own = await chrome.open('/settings/plugins');
+    const toggle = own.getByRole('switch', { name: 'Allow installing plugins' });
+    if (!(await toggle.isChecked())) await allowInstall(own);
+    const dialog = await offer(own, url);
+    await shown(dialog.getByText(`Contact ${HOST}`));
+    await shown(dialog.getByText('The author says: "Gets rates"'));
+    await dialog.getByRole('button', { name: 'Install plugin' }).click();
+    await shown(own.getByText('Installed Online.'));
+    await shown(own.getByText(`Permissions: Contact ${HOST}`));
+
+    await own.getByRole('navigation').getByText('Online', { exact: true }).first().click();
+    const out = own.frameLocator('iframe[title="Online"]').locator('output');
+    await shown(out);
+    expect(await out.textContent()).toBe('200 rates, network, network, denied, blocked');
+    // Once: the redirect to it was not followed.
+    expect(asked.filter((line) => line === `GET ${HOST}/rates`)).toHaveLength(1);
+    expect(asked.filter((line) => /other|direct/.test(line))).toEqual([]);
+    await goTo(own, 'Plugins');
+    await own.getByRole('switch', { name: 'Allow installing plugins' }).click();
+    await expect.poll(() => own.getByLabel('Manifest URL').count()).toBe(0);
+    await own.close();
+    // The browser logs the blocked requests itself.
+    for (const text of chrome.errors.splice(0)) expect(text).toMatch(/example\.com/);
+  });
+});
+
 describe('a URL that is not a plugin', () => {
   it('is refused with a message', async () => {
     await goTo(page, 'Plugins');

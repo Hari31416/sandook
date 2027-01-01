@@ -9,6 +9,7 @@ export type PluginFiles = Partial<Record<PluginFileName, Uint8Array<ArrayBuffer>
 export interface InstalledPlugin {
   /** The manifest URL. */
   key: AppKey;
+  /** Its `network` needs no list of grants: only an offer the user accepted replaces it. */
   manifest: Manifest;
   /** Permissions the user approved. */
   grants: Permission[];

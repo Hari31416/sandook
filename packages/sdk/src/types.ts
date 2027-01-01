@@ -13,6 +13,8 @@ export interface Manifest {
   icon?: string;
   entry: { ui?: string; logic?: string };
   permissions?: Permission[];
+  /** The hosts `net.fetch` may contact. The user sees them before installing. */
+  network?: NetworkAccess[];
   frame?: { isolated?: boolean; clipboardWrite?: boolean };
   collections?: Record<string, Collection>;
   actions?: ActionSpec[];
@@ -28,6 +30,14 @@ export type Category =
   | 'games'
   | 'learning';
 export type Permission = 'search.all' | 'ai.ocr' | 'ai.embed' | 'ai.generate';
+
+export interface NetworkAccess {
+  /** An exact name such as "api.example.com". */
+  host: string;
+  /** One line for the user. */
+  why: string;
+}
+
 export type MergeStrategy = 'latest' | 'latest-per-field' | 'keep-both';
 
 export interface Collection {
@@ -80,6 +90,29 @@ export interface Sdk {
     watch(fn: (path: string) => void): Stop;
   };
   theme: { watch(fn: (tokens: Record<string, string>) => void): Stop };
+  net: Net;
+}
+
+export interface Net {
+  /**
+   * https only, to a host in the manifest's `network`. The service must allow Sandook's address
+   * through CORS. Resolves for any status. Fails with `network` when there is no readable answer, and
+   * with `unsupported` in a Sandook too old to have it.
+   */
+  fetch(url: string, options?: NetRequest): Promise<NetResponse>;
+}
+
+export interface NetRequest {
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  headers?: Record<string, string>;
+  body?: string | Blob;
+}
+
+export interface NetResponse {
+  status: number;
+  /** Names in lower case. Only those the service exposes. */
+  headers: Record<string, string>;
+  body: Blob;
 }
 
 export interface Hit {

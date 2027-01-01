@@ -31,7 +31,7 @@ interface Method {
 type Watch = (args: unknown[], emit: (value: unknown) => void) => Stop;
 
 function methodsFor(sdk: Sdk, granted: ReadonlySet<Permission>): Map<string, Method> {
-  const { records, files, actions, search, route } = sdk;
+  const { records, files, actions, search, route, net } = sdk;
   const method = (arity: number, prepare: Method['prepare']): Method => ({ arity, prepare });
   // A Map, so names such as "__proto__" or "toString" are simply unknown.
   return new Map<string, Method>([
@@ -147,6 +147,13 @@ function methodsFor(sdk: Sdk, granted: ReadonlySet<Permission>): Map<string, Met
           throw new SdkError('denied', 'Searching every app needs the search.all permission.');
         }
         return () => search.query(t, options);
+      }),
+    ],
+    [
+      'net.fetch',
+      method(2, ([u, o]) => {
+        const [url, options] = [check.text(u, 8192), check.netOptions(o)];
+        return () => net.fetch(url, options);
       }),
     ],
     ['route.current', method(0, () => () => route.current())],

@@ -4,11 +4,11 @@ import {
   type ActionResult,
   type Item,
   type Json,
-  type Permission,
   type Sdk,
   type Stop,
 } from '@sandook/sdk';
 import type { AppInfo, AppKey, Core, PluginOffer, RunOptions } from '../core.js';
+import { hostChanges } from '../net.js';
 import { createBridge } from './bridge.js';
 import { containmentCheck } from './containment.js';
 import { download, pluginUrl, sha256, type Downloaded, type Fetch } from './download.js';
@@ -124,16 +124,17 @@ export function createPlugins(options: PluginsOptions): Plugins {
     kind: PluginOffer['kind'],
     key: AppKey,
     downloaded: Downloaded,
-    granted: readonly Permission[],
     from?: InstalledPlugin,
   ): PluginOffer {
     for (const [id, held] of offers) if (held.expiresAt <= now()) offers.delete(id);
+    const granted = from?.grants ?? [];
     const offer: PluginOffer = {
       id: crypto.randomUUID(),
       kind,
       key,
       manifest: downloaded.manifest,
       addedPermissions: (downloaded.manifest.permissions ?? []).filter((p) => !granted.includes(p)),
+      hostChanges: hostChanges(from?.manifest.network, downloaded.manifest.network),
       ...(downloaded.ignored.length > 0 && { ignored: downloaded.ignored }),
     };
     offers.set(offer.id, {
@@ -189,14 +190,14 @@ export function createPlugins(options: PluginsOptions): Plugins {
       await assertAllowed();
       const key = pluginUrl(input);
       if (await store.get(key)) throw new SdkError('invalid', 'Already installed.');
-      return makeOffer('install', key, await download(key, fetcher), []);
+      return makeOffer('install', key, await download(key, fetcher));
     },
     offerUpdate: async (key) => {
       await assertAllowed();
       const plugin = await installed(key);
       const downloaded = await download(key, fetcher);
       if (state(downloaded) === state(plugin)) return undefined;
-      return makeOffer('update', key, downloaded, plugin.grants, plugin);
+      return makeOffer('update', key, downloaded, plugin);
     },
     offerMove: async (from, input) => {
       await assertAllowed();
@@ -207,7 +208,7 @@ export function createPlugins(options: PluginsOptions): Plugins {
       if (downloaded.manifest.id !== plugin.manifest.id) {
         throw new SdkError('invalid', 'That address holds a different plugin.');
       }
-      return makeOffer('move', key, downloaded, plugin.grants, plugin);
+      return makeOffer('move', key, downloaded, plugin);
     },
     accept: (offerId) => exclusive(() => accept(offerId)),
     decline: async (offerId) => void offers.delete(offerId),

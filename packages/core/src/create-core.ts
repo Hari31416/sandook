@@ -117,6 +117,7 @@ export async function composeCore(
     files,
     plugins,
     shell,
+    fetch: env.fetch,
   });
 
   // Apps whose registration failed are installed too.

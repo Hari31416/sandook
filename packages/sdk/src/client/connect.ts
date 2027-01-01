@@ -89,5 +89,6 @@ export function connect(port: MessagePort): Sdk {
       watch: (fn) => watch('route.watch', fn),
     },
     theme: { watch: (fn) => watch('theme.watch', fn) },
+    net: { fetch: (url, options) => call('net.fetch', url, options) },
   };
 }

@@ -48,6 +48,9 @@ const withAction = (change: object) => ({
   actions: [{ ...valid.actions[0], ...change }],
 });
 
+const access = { host: 'api.example.com', why: 'Gets the rates' };
+const withNetwork = (change: object) => ({ ...valid, network: [{ ...access, ...change }] });
+
 function nest(levels: number): object {
   return levels === 1 ? { type: 'string' } : { type: 'array', items: nest(levels - 1) };
 }
@@ -89,8 +92,8 @@ describe('parseManifest', () => {
   });
 
   it('leaves out top-level keys and categories it does not know, and names them', () => {
-    const result = parseManifest({ ...valid, network: true, category: 'stuff' });
-    expect(result).toEqual({ ok: true, manifest: valid, ignored: ['network', 'category'] });
+    const result = parseManifest({ ...valid, widgets: true, category: 'stuff' });
+    expect(result).toEqual({ ok: true, manifest: valid, ignored: ['widgets', 'category'] });
   });
 
   const rejected: [string, unknown, RegExp][] = [
@@ -109,6 +112,13 @@ describe('parseManifest', () => {
     ['icon of another type', { ...valid, icon: 'icon.gif' }, /SVG or PNG/],
     ['unknown permission', { ...valid, permissions: ['network'] }, /permissions\.0/],
     ['repeated permission', { ...valid, permissions: ['ai.ocr', 'ai.ocr'] }, /twice/],
+    ['network that is not a list', { ...valid, network: true }, /^network: /],
+    ['unknown network key', withNetwork({ port: 1 }), /port/],
+    ['network without a reason', withNetwork({ why: ' ' }), /one line/],
+    ['a reason of two lines', withNetwork({ why: 'a\nb' }), /one line/],
+    ['a reason that reverses text', withNetwork({ why: 'a\u202Eb' }), /one line/],
+    ['a long reason', withNetwork({ why: 'x'.repeat(201) }), /network\.0\.why/],
+    ['repeated host', { ...valid, network: [access, access] }, /network: .*twice/],
     ['unknown frame key', { ...valid, frame: { camera: true } }, /camera/],
     ['actions without logic', { ...valid, entry: { ui: 'ui.js' } }, /entry\.logic/],
     ['repeated action', { ...valid, actions: [valid.actions[0], valid.actions[0]] }, /twice/],
@@ -150,6 +160,31 @@ describe('parseManifest', () => {
 
   it.each(rejected)('rejects %s', (_name, input, expected) => {
     expect(problems(input)).toMatch(expected);
+  });
+
+  it.each(['api.example.com', 'a-1.example.co', 'xn--bcher-kva.example'])(
+    'accepts the host %s',
+    (host) => expect(problems(withNetwork({ host }))).toBe(''),
+  );
+
+  it.each([
+    'https://api.example.com',
+    'api.example.com:8443',
+    'api.example.com/v1',
+    '*.example.com',
+    'API.example.com',
+    'api.example.com.',
+    'b\u00fccher.example',
+    'user@example.com',
+    'localhost',
+    '127.0.0.1',
+    '127.1',
+    'a.0x7f',
+    '[::1]',
+    '-a.example.com',
+    '',
+  ])('rejects the host "%s"', (host) => {
+    expect(problems(withNetwork({ host }))).toMatch(/network\.0\.host/);
   });
 
   it.each(['note/{id}', '/note', '//host/{id}', '/note/{id}/{other}', 'https://x.test/{id}'])(

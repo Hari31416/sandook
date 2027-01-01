@@ -1,5 +1,6 @@
 // Fetches a plugin's files. Everything from the network is untrusted.
 import { parseManifest, SdkError, type Manifest } from '@sandook/sdk';
+import { readBody } from '../http.js';
 import type { PluginFileName, PluginFiles } from './store.js';
 
 const MAX_BYTES = {
@@ -51,20 +52,8 @@ async function get(url: string, maxBytes: number, fetcher: Fetch) {
     if (!response.ok || !response.body) {
       throw new SdkError('not-found', `The server answered ${response.status}.`);
     }
-    const chunks: Uint8Array<ArrayBuffer>[] = [];
-    let size = 0;
-    const reader = response.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        await reader.cancel();
-        throw tooLarge();
-      }
-      chunks.push(value);
-    }
-    return { bytes: new Uint8Array(await new Blob(chunks).arrayBuffer()), url: final };
+    const body = await readBody(response, maxBytes, tooLarge);
+    return { bytes: new Uint8Array(await body.arrayBuffer()), url: final };
   } catch (error) {
     if (error instanceof SdkError) throw error;
     throw new SdkError('not-found', 'Could not download the plugin.');

@@ -3,6 +3,7 @@ import {
   SdkError,
   type ActionResult,
   type Item,
+  type NetRequest,
   type PutOptions,
   type Query,
   type Write,
@@ -201,6 +202,14 @@ export function searchOptions(value: unknown): { limit?: number; all?: boolean }
     if (limit !== undefined && !isCount(limit, 1000)) invalid('"limit" must be 1 to 1,000.');
     if (all !== undefined && typeof all !== 'boolean') invalid('"all" must be true or false.');
     return defined({ limit, all }) as { limit?: number; all?: boolean };
+  });
+}
+
+/** Only the shape. `net.fetch` checks the values, for internal apps too. */
+export function netOptions(value: unknown): NetRequest | undefined {
+  return optional(value, (given) => {
+    const { method, headers, body } = shape(given, ['method', 'headers', 'body']);
+    return defined({ method, headers: optional(headers, record), body }) as NetRequest;
   });
 }
 

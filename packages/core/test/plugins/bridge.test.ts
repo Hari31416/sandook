@@ -70,6 +70,24 @@ describe('client over the bridge', () => {
     expect(await (await remote.files.read(info.id)).text()).toBe('hello');
   });
 
+  it('carries a request and its answer, and refuses unknown options', async () => {
+    const sdk = await fakeSdk();
+    const seen: unknown[] = [];
+    sdk.net.fetch = async (...args) => {
+      seen.push(args);
+      return { status: 201, headers: { etag: 'x' }, body: new Blob(['made']) };
+    };
+    const remote = client(sdk);
+    const options = { method: 'POST', headers: { accept: 'text/plain' }, body: 'hi' } as const;
+    const answer = await remote.net.fetch('https://api.example.com/', options);
+    expect(answer).toMatchObject({ status: 201, headers: { etag: 'x' } });
+    expect(await answer.body.text()).toBe('made');
+    await expect(
+      remote.net.fetch('https://api.example.com/', { credentials: 'include' } as never),
+    ).rejects.toMatchObject(rejected('invalid'));
+    expect(seen).toEqual([['https://api.example.com/', options]]);
+  });
+
   it('rejects with SdkError and keeps the code', async () => {
     const remote = client(await fakeSdk());
     await expect(remote.files.read('nope')).rejects.toBeInstanceOf(SdkError);

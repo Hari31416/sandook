@@ -23,6 +23,14 @@ The sandbox cannot load modules, other files or anything from the network. Inlin
 assets. It also blocks form submission, pop-ups and `alert`, so handle clicks and Enter yourself
 instead of a `<form>`.
 
+This plugin works offline. One that needs a web service names the host in its manifest and calls
+`sdk.net.fetch`, as described under
+[Network requests](../../docs/contracts.md#network-requests):
+
+```json
+"network": [{ "host": "api.example.com", "why": "Gets the exchange rates of the day" }]
+```
+
 ## Serve
 
 ```sh

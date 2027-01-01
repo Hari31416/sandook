@@ -28,6 +28,7 @@ interface Manifest {
   icon?: string                 // path to an SVG or PNG
   entry: { ui?: string; logic?: string }   // at least one
   permissions?: Permission[]
+  network?: NetworkAccess[]     // the hosts it may contact. At most 16
   frame?: { isolated?: boolean; clipboardWrite?: boolean }
   collections?: Record<string, Collection>
   actions?: ActionSpec[]
@@ -37,6 +38,11 @@ type Category =
   | 'writing' | 'tracking' | 'documents' | 'media' | 'converters' | 'developer' | 'games' | 'learning'
 
 type Permission = 'search.all' | 'ai.ocr' | 'ai.embed' | 'ai.generate'
+
+interface NetworkAccess {
+  host: string                  // "api.example.com", exactly
+  why: string                   // one line for the user, at most 200 characters
+}
 
 interface Collection {
   version: number               // raise only for a breaking change
@@ -69,7 +75,7 @@ type JsonSchema = Record<string, unknown>
 
 **Install.** The manifest URL is https, or http on localhost, and its server must send CORS headers. Files sit in the manifest's folder. A redirect to another site is refused. Entry files are at most 10 MB and an icon 256 KB. An offer to install, update or move expires after 10 minutes. A move must keep the same `id`.
 
-**In the sandbox** there are no form submissions, pop-ups, `alert`, downloads or network requests. A `submit` event never fires, so a plugin handles clicks and Enter itself.
+**In the sandbox** there are no form submissions, pop-ups, `alert`, downloads or network requests. [`net.fetch`](#network-requests) asks the shell to make a request instead. A `submit` event never fires, so a plugin handles clicks and Enter itself.
 
 **Theme.** `theme.watch` gives CSS variables named `--sandook-*`, such as `--sandook-bg`, `--sandook-surface`, `--sandook-text`, `--sandook-text-muted`, `--sandook-border`, `--sandook-accent`, `--sandook-danger`, `--sandook-focus`, `--sandook-radius` and `--sandook-font-sans`. They follow the light or dark theme and the paint the user picked for the trunk, and `watch` fires when either changes. So the accent can be any hue, and an app should not put a fixed colour beside it. Plugins depend on these names, so renaming one is a breaking change.
 
@@ -83,7 +89,7 @@ Authors can write Zod and generate the JSON, so two things Zod emits are accepte
 
 **Newer manifests.** A shell ignores top-level keys and categories it does not know, so an app can use a later addition and still install on an older shell. It drops them from the stored manifest and names them in the install dialog, which also shows an author a typing mistake. They count from the app's next update, once the shell knows them. Everything else unknown is refused: permissions, merge strategies, and keys inside `entry`, `frame`, a collection or an action. Ignoring those could lose data or hide what an app asks for. So a new top-level key must be safe to ignore, and one that is not raises `manifest`.
 
-**No network permission.** None of the three apps needs one, and the sandbox blocks all network. It can be added later.
+**Network.** An app names each host it contacts and says why. The install dialog shows both, and says that the reason is the author's. An update marks the hosts that are new or have another reason. A host is an exact name in lower case, without a scheme, port, path or wildcard. IP addresses and names without a dot are refused. An international name is written in its `xn--` form, so it cannot pass for another. What an app may do with them is under [Network requests](#network-requests).
 
 ## Entry points
 
@@ -102,6 +108,7 @@ interface Sdk {
   search: { query(text: string, options?: { limit?: number; all?: boolean }): Promise<Hit[]> }
   route: { current(): Promise<string>; go(path: string): Promise<void>; watch(fn: (path: string) => void): Stop }
   theme: { watch(fn: (tokens: Record<string, string>) => void): Stop }
+  net: Net
 }
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -222,6 +229,42 @@ interface ActionResult { items?: Item[]; open?: string }   // open: a route in t
 - Delivering a file gives the target access to it. A returned file gives the sender access.
 - If `open` is set, the shell goes to that route. Otherwise the user stays where they are.
 - An action is not repeated if it fails part way. It should write its records in one `batch` at the end.
+
+## Network requests
+
+```ts
+interface Net {
+  fetch(url: string, options?: NetRequest): Promise<NetResponse>
+}
+
+interface NetRequest {
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'   // default GET
+  headers?: Record<string, string>
+  body?: string | Blob
+}
+
+interface NetResponse {
+  status: number                     // a 404 or 500 is an answer, not an error
+  headers: Record<string, string>    // names in lower case. Only those the service exposes
+  body: Blob
+}
+```
+
+The sandbox stays closed. Core makes the request from the shell's page, after checking the address against the manifest the user approved. Opening the frame instead would need headers for each plugin, and the proof that the frame holds would no longer be the same for all.
+
+- **Address.** `https` on the usual port, to a host in the manifest. Anything else fails with `denied`.
+- **Redirects** are refused, even to another listed host, because the browser does not say where they lead.
+- **Nothing extra is sent:** no cookies and no referrer. The service sees the user's IP address and the shell's address as the `Origin`. Nothing is cached.
+- **CORS applies.** The service must allow the shell's address. There is no proxy, because it would see everything.
+- **Errors.** `network` means there was no answer the app may read: the device is offline, the service is down, it redirects, or it does not allow the shell. The browser does not say which.
+- **Older shells** ignore `network` in the manifest and install the app. Every `net.fetch` then fails with `unsupported`, so an app should still open without its services.
+- A request that has started is not taken back when the app closes.
+
+**What the user approves.** An app can send a listed host anything it can read. With `search.all` that includes results from other apps, and the dialog says so. An app can also download code and run it in its sandbox, so a pinned hash covers only what was installed.
+
+An API key belongs in a `sync: false` collection. Otherwise it goes to every linked device. A backup holds it either way.
+
+Streaming answers and WebSockets are not supported.
 
 ## Merge
 
@@ -526,7 +569,7 @@ interface SyncStatus {
 
 ## Errors and limits
 
-Failed calls throw `SdkError` with a `code`: `denied`, `invalid`, `not-found`, `stale`, `not-here`, `quota`, `cancelled`, `unsupported` or `internal`. Messages to plugins never include core's raw error text.
+Failed calls throw `SdkError` with a `code`: `denied`, `invalid`, `not-found`, `stale`, `not-here`, `quota`, `cancelled`, `unsupported`, `network` or `internal`. Messages to plugins never include core's raw error text.
 
 Starting limits, to revisit with real use:
 
@@ -539,6 +582,8 @@ Starting limits, to revisit with real use:
 | Calls in flight per app | 64, then they queue |
 | Storage per plugin | 100 MB, then the user is asked, and again every 100 MB |
 | Calls waiting per plugin | 1,000, then `quota` |
+| `net.fetch` | 50 MB each way, 2 minutes, then `cancelled` |
+| `net.fetch` calls per app | 6 at once and 26 waiting, then `quota` |
 | Plugin action | 5 minutes, then `cancelled` |
 | Plugin migration step | 30 seconds, then `cancelled` |
 | One `states` message | 500 records or 1 MB. One larger record goes alone |

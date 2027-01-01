@@ -70,6 +70,7 @@ The first three are Notes, PDF tools and Image tools. The last two come from the
 - SDK calls are async and their arguments survive structured clone.
 - Permissions are checked for internal apps too.
 - Install from a URL. The shell shows the permissions, stores the code locally and pins its hash. An update that wants more permissions asks again.
+- A plugin that needs a web service names its host and the reason in the manifest. The frame stays closed, and the shell makes the request.
 - A plugin author gets an npm SDK, a starter template, and a dev mode that loads from localhost.
 - No marketplace. A plain list of known plugins in the repo is enough at first.
 

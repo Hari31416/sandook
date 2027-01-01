@@ -10,6 +10,7 @@ import {
 } from '@sandook/sdk';
 import { clockTime, nextClock } from '../clock.js';
 import type { AppInfo, Core, ShellHooks, StoredFile } from '../core.js';
+import { createNet } from '../net.js';
 import { maxClock, type BothState, type Version } from '../merge/state.js';
 import { liveVersions, type LiveVersion } from '../merge/view.js';
 import { writeState } from '../merge/write.js';
@@ -268,5 +269,6 @@ export function fakeSdk(
       watch: (fn) => shell.route.watch(app, fn),
     },
     theme: shell.theme,
+    net: createNet({ allowed: () => manifest.network }),
   };
 }

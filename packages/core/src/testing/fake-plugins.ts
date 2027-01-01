@@ -1,5 +1,6 @@
 import { SdkError, type Manifest } from '@sandook/sdk';
 import type { AppInfo, AppKey, Core, PluginOffer } from '../core.js';
+import { hostChanges } from '../net.js';
 import type { FakeContext } from './fake-context.js';
 
 export function fakePlugins({
@@ -25,7 +26,17 @@ export function fakePlugins({
     manifest: Manifest,
     added: PluginOffer['addedPermissions'],
   ): PluginOffer {
-    const made = { id: nextId('offer'), kind, key, manifest, addedPermissions: added };
+    const before = apps.find(
+      (a) => a.key === key || (kind === 'move' && a.manifest.id === manifest.id),
+    );
+    const made = {
+      id: nextId('offer'),
+      kind,
+      key,
+      manifest,
+      addedPermissions: added,
+      hostChanges: hostChanges(before?.manifest.network, manifest.network),
+    };
     offers.set(made.id, made);
     return structuredClone(made);
   }
@@ -56,6 +67,7 @@ export function fakePlugins({
         sdk: 1,
         entry: { ui: 'ui.js' },
         permissions: ['search.all'],
+        network: [{ host: 'api.example.com', why: 'Gets the exchange rates of the day' }],
       };
       return offer('install', url, manifest, ['search.all']);
     },

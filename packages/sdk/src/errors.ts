@@ -7,6 +7,7 @@ const codes = [
   'quota',
   'cancelled',
   'unsupported',
+  'network',
   'internal',
 ] as const;
 

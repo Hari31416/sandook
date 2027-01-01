@@ -103,6 +103,8 @@ export function errorMessage(error: unknown, fallback = 'The operation failed.')
         return 'Cancelled.';
       case 'unsupported':
         return 'This browser does not support this feature.';
+      case 'network':
+        return 'The service could not be reached.';
       case 'internal':
         return fallback;
     }

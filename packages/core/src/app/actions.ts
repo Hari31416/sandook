@@ -10,6 +10,8 @@ import {
 import type { AppInfo, AppKey, Core, RunOptions, ShellHooks } from '../core.js';
 import type { FilesModule } from '../files/files.js';
 import { own } from '../json.js';
+import { createNet } from '../net.js';
+import type { Fetch } from '../plugins/download.js';
 import type { Plugins } from '../plugins/plugins.js';
 import type { RecordStore } from '../store.js';
 import type { Entry, Registry } from './registry.js';
@@ -21,6 +23,7 @@ export interface ActionsOptions {
   files: Pick<FilesModule, 'bound' | 'grant'>;
   plugins: Pick<Plugins, 'runAction'>;
   shell: ShellHooks;
+  fetch?: Fetch | undefined;
 }
 
 export interface Actions {
@@ -160,6 +163,7 @@ export function createActions(options: ActionsOptions): Actions {
         watch: (fn) => shell.route.watch(app, fn),
       },
       theme: shell.theme,
+      net: createNet({ allowed: () => apps.find(app)?.manifest.network, fetch: options.fetch }),
     };
     sdks.set(app, made);
     return made;

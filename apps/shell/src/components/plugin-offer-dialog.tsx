@@ -17,6 +17,35 @@ export interface OfferContext {
   previousUrl?: string | undefined;
 }
 
+interface Row {
+  key: string;
+  title: string;
+  detail: string;
+  badge?: string | undefined;
+}
+
+/** Everything the plugin asks for, with what an update adds marked. */
+function rowsOf({ kind, manifest, addedPermissions, hostChanges }: PluginOffer): Row[] {
+  const isUpdate = kind === 'update';
+  const badges = { added: 'New', changed: 'New reason' };
+  return [
+    ...(manifest.permissions ?? []).map((permission) => ({
+      key: permission,
+      ...describePermission(permission),
+      badge: isUpdate && addedPermissions.includes(permission) ? badges.added : undefined,
+    })),
+    ...(manifest.network ?? []).map(({ host, why }) => {
+      const change = hostChanges[host];
+      return {
+        key: `host:${host}`,
+        title: `Contact ${host}`,
+        detail: `The author says: "${why}"`,
+        badge: isUpdate && change ? badges[change] : undefined,
+      };
+    }),
+  ];
+}
+
 export function PluginOfferDialog({
   offerCtx,
   busy,
@@ -30,6 +59,8 @@ export function PluginOfferDialog({
   onAccept: () => void;
   onDecline: () => void;
 }) {
+  const rows = offerCtx ? rowsOf(offerCtx.offer) : [];
+  const manifest = offerCtx?.offer.manifest;
   return (
     <Dialog
       open={Boolean(offerCtx)}
@@ -82,30 +113,35 @@ export function PluginOfferDialog({
               <p className="font-medium text-foreground">
                 {offerCtx.offer.kind === 'update' ? 'Permissions after update' : 'Permissions'}
               </p>
-              {(offerCtx.offer.manifest.permissions ?? []).length === 0 ? (
+              {rows.length === 0 ? (
                 <p className="text-muted-foreground">
                   This plugin does not need any extra permissions. It can only read and write its
                   own data.
                 </p>
               ) : (
                 <ul className="divide-y divide-border rounded-md border border-border">
-                  {(offerCtx.offer.manifest.permissions ?? []).map((permission) => {
-                    const info = describePermission(permission);
-                    const isAdded = offerCtx.offer.addedPermissions.includes(permission);
-                    return (
-                      <li key={permission} className="flex flex-col gap-0.5 px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-foreground">{info.title}</span>
-                          {isAdded && offerCtx.offer.kind === 'update' ? (
-                            <Badge variant="warning">New</Badge>
-                          ) : null}
-                        </div>
-                        <span className="text-xs text-muted-foreground">{info.detail}</span>
-                      </li>
-                    );
-                  })}
+                  {rows.map(({ key, title, detail, badge }) => (
+                    <li key={key} className="flex flex-col gap-0.5 px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="min-w-0 [overflow-wrap:anywhere] font-medium text-foreground">
+                          {title}
+                        </span>
+                        {badge ? <Badge variant="warning">{badge}</Badge> : null}
+                      </div>
+                      <span className="[overflow-wrap:anywhere] text-xs text-muted-foreground">
+                        {detail}
+                      </span>
+                    </li>
+                  ))}
                 </ul>
               )}
+              {manifest?.network?.length ? (
+                <p className="text-muted-foreground">
+                  {manifest.permissions?.includes('search.all')
+                    ? 'The plugin can send these websites anything it can read, including what it finds in your other apps.'
+                    : 'The plugin can send these websites anything it can read.'}
+                </p>
+              ) : null}
             </div>
 
             {error ? (

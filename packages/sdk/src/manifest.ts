@@ -23,6 +23,9 @@ export const isCategory = (value: unknown): value is Category =>
 const text = (max: number) => z.string().min(1).max(max);
 const matching = (pattern: RegExp, message: string) => z.string().regex(pattern, message);
 
+const hostOf = (name: string) =>
+  URL.canParse(`https://${name}/`) ? new URL(`https://${name}/`).hostname : undefined;
+
 const appId = matching(/^[a-z][a-z0-9-]{1,39}$/, 'must match ^[a-z][a-z0-9-]{1,39}$');
 const name = matching(
   /^[a-z][A-Za-z0-9-]{0,39}$/,
@@ -45,6 +48,23 @@ const route = matching(
   /^\/(?!\/)[A-Za-z0-9/_.~-]*\{id\}[A-Za-z0-9/_.~-]*$/,
   'must be a path such as /note/{id}',
 ).max(200);
+
+// What the URL parser gives back for a host, so it can be compared as it is. No IP addresses: the last
+// label of a name never starts with a digit.
+const host = matching(
+  /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0-9-]*[a-z0-9])?$/,
+  'must be a host name such as api.example.com, in lower case',
+)
+  .max(253)
+  .refine((name) => hostOf(name) === name, 'must be a valid host name');
+const network = z.strictObject({
+  host,
+  // No control, line or direction characters, which could make the dialog show something else.
+  why: text(200).refine(
+    (why) => why.trim() !== '' && !/[\p{C}\p{Zl}\p{Zp}]/u.test(why),
+    'must be one line of plain text',
+  ),
+});
 
 const collection = z.strictObject({
   version: z.int().min(1),
@@ -78,6 +98,7 @@ const manifest = z.object({
     .strictObject({ ui: file.optional(), logic: file.optional() })
     .refine((entry) => entry.ui || entry.logic, 'needs "ui", "logic" or both'),
   permissions: z.array(z.enum(permissions)).max(permissions.length).optional(),
+  network: z.array(network).max(16).optional(),
   frame: z
     .strictObject({ isolated: z.boolean().optional(), clipboardWrite: z.boolean().optional() })
     .optional(),
@@ -184,6 +205,10 @@ function crossChecks(input: unknown): string[] {
 
   if (Array.isArray(input.permissions)) {
     problems.push(...repeated(input.permissions, 'permissions'));
+  }
+  if (Array.isArray(input.network)) {
+    const hosts = input.network.map((item) => (isObject(item) ? item.host : undefined));
+    problems.push(...repeated(hosts, 'network'));
   }
   if (Array.isArray(input.actions) && input.actions.length > 0) {
     if (!isObject(input.entry) || !input.entry.logic) {

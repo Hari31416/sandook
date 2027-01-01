@@ -432,8 +432,18 @@ describe('Sandook shell', () => {
     const installDialog = await screen.findByRole('dialog');
     expect(within(installDialog).getByText('Install Sample plugin')).toBeInTheDocument();
     expect(within(installDialog).getByText('Search all apps')).toBeInTheDocument();
+    expect(within(installDialog).getByText('Contact api.example.com')).toBeInTheDocument();
+    expect(
+      within(installDialog).getByText('The author says: "Gets the exchange rates of the day"'),
+    ).toBeInTheDocument();
+    expect(
+      within(installDialog).getByText(/including what it finds in your other apps/),
+    ).toBeInTheDocument();
     await user.click(within(installDialog).getByRole('button', { name: 'Install plugin' }));
     await screen.findByText('Installed Sample plugin.');
+    expect(
+      within(main).getByText('Permissions: Search all apps, Contact api.example.com'),
+    ).toBeInTheDocument();
 
     const readingRow = within(main).getByText('Reading list').closest('li');
     expect(readingRow).not.toBeNull();

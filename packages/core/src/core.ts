@@ -249,6 +249,8 @@ export interface PluginOffer {
   manifest: Manifest;
   /** Permissions the user has not approved for this plugin yet. */
   addedPermissions: Permission[];
+  /** Hosts in the manifest's `network` that are new, or that now have another reason. */
+  hostChanges: Record<string, 'added' | 'changed'>;
   /** Manifest keys this version does not know, and left out. */
   ignored?: string[];
 }
