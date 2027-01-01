@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@sandook/ui';
+import type { ReactNode } from 'react';
 
 export function ConfirmDialog({
   open,
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   destructive = false,
   busy = false,
   error,
+  children,
   onConfirm,
   onClose,
 }: {
@@ -28,6 +30,8 @@ export function ConfirmDialog({
   destructive?: boolean;
   busy?: boolean;
   error?: string | undefined;
+  /** A choice to make first. */
+  children?: ReactNode;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -38,6 +42,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         {error ? (
           <p
             role="alert"

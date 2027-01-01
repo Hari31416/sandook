@@ -1,11 +1,14 @@
 import type { AppInfo, Core } from '@sandook/core';
 import { cn, Input, Label, Tabs, TabsContent, TabsList, TabsTrigger } from '@sandook/ui';
 import { Monitor, Moon, Sun } from 'lucide-react';
+import { useState } from 'react';
 import { PAINTS, type Personal } from '../personal';
+import { SETTINGS_TABS } from '../routing';
 import type { SettingsTab, ThemePreference } from '../types';
 import { BackupTab } from './backup-tab';
 import { PluginsTab } from './plugins-tab';
 import { StorageTab } from './storage-tab';
+import { SyncTab } from './sync-tab';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', icon: Sun },
@@ -122,6 +125,9 @@ export function SettingsView({
   onChangePersonal: (patch: Partial<Personal>) => void;
   onDataChanged: () => void;
 }) {
+  /** Of a plugin that only another device has. */
+  const [installUrl, setInstallUrl] = useState('');
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <header className="flex flex-col gap-1">
@@ -131,18 +137,13 @@ export function SettingsView({
       <Tabs
         value={tab}
         onValueChange={(next) => {
-          if (
-            next === 'appearance' ||
-            next === 'storage' ||
-            next === 'backup' ||
-            next === 'plugins'
-          ) {
-            onChangeTab(next);
-          }
+          const known = SETTINGS_TABS.find((each) => each === next);
+          if (known) onChangeTab(known);
         }}
       >
         <TabsList aria-label="Settings sections">
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
+          <TabsTrigger value="sync">Sync</TabsTrigger>
           <TabsTrigger value="storage">Storage</TabsTrigger>
           <TabsTrigger value="backup">Backup</TabsTrigger>
           <TabsTrigger value="plugins">Plugins</TabsTrigger>
@@ -157,8 +158,19 @@ export function SettingsView({
           />
         </TabsContent>
 
+        <TabsContent value="sync">
+          <SyncTab core={core} apps={apps} />
+        </TabsContent>
+
         <TabsContent value="storage">
-          <StorageTab core={core} onDataChanged={onDataChanged} />
+          <StorageTab
+            core={core}
+            onDataChanged={onDataChanged}
+            onInstall={(url) => {
+              setInstallUrl(url);
+              onChangeTab('plugins');
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="backup">
@@ -166,7 +178,12 @@ export function SettingsView({
         </TabsContent>
 
         <TabsContent value="plugins">
-          <PluginsTab core={core} apps={apps} onDataChanged={onDataChanged} />
+          <PluginsTab
+            core={core}
+            apps={apps}
+            initialUrl={installUrl}
+            onDataChanged={onDataChanged}
+          />
         </TabsContent>
       </Tabs>
     </div>

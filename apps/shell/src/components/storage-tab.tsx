@@ -3,6 +3,8 @@ import { Badge, Button, Progress } from '@sandook/ui';
 import { RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage, formatBytes, formatMimeLabel, plural, PERSISTENCE_REFUSED } from '../format';
+import { useSyncs } from '../use-sync';
+import { ChoiceList } from './choice-list';
 import { ConfirmDialog } from './confirm-dialog';
 
 type PendingConfirm =
@@ -21,7 +23,15 @@ type PendingConfirm =
       bytes: number;
     };
 
-export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged: () => void }) {
+export function StorageTab({
+  core,
+  onDataChanged,
+  onInstall,
+}: {
+  core: Core;
+  onDataChanged: () => void;
+  onInstall: (url: string) => void;
+}) {
   const [usage, setUsage] = useState<StorageUsage | undefined>(undefined);
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [unused, setUnused] = useState<StoredFile[]>([]);
@@ -31,6 +41,8 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
   const [persistBusy, setPersistBusy] = useState(false);
   const [persistError, setPersistError] = useState<string | undefined>(undefined);
   const [confirm, setConfirm] = useState<PendingConfirm | undefined>(undefined);
+  const [everywhere, setEverywhere] = useState(false);
+  const syncs = useSyncs(core, confirm?.kind === 'clearApp' ? confirm.app : undefined);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmError, setConfirmError] = useState<string | undefined>(undefined);
   const timerRef = useRef<number | undefined>(undefined);
@@ -105,7 +117,7 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
     setConfirmError(undefined);
     try {
       if (confirm.kind === 'clearApp') {
-        await core.apps.clearData(confirm.app);
+        await core.apps.clearData(confirm.app, { everywhere: syncs && everywhere });
       } else {
         await core.files.deleteUnused(confirm.ids);
       }
@@ -246,24 +258,31 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
                       {parts.join(' · ')}
                     </p>
                   </div>
-                  <Button
-                    variant="quiet-destructive"
-                    className="self-start sm:self-auto"
-                    disabled={entry.records === 0 && fileCount === 0}
-                    onClick={() => {
-                      setConfirmError(undefined);
-                      setConfirm({
-                        kind: 'clearApp',
-                        app: entry.app,
-                        name: entry.name,
-                        installed: entry.installed,
-                        records: entry.records,
-                        fileCount,
-                      });
-                    }}
-                  >
-                    Clear data
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {!entry.installed && URL.canParse(entry.app) ? (
+                      <Button variant="outline" onClick={() => onInstall(entry.app)}>
+                        Install
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="quiet-destructive"
+                      disabled={entry.records === 0 && fileCount === 0}
+                      onClick={() => {
+                        setConfirmError(undefined);
+                        setEverywhere(false);
+                        setConfirm({
+                          kind: 'clearApp',
+                          app: entry.app,
+                          name: entry.name,
+                          installed: entry.installed,
+                          records: entry.records,
+                          fileCount,
+                        });
+                      }}
+                    >
+                      Clear data
+                    </Button>
+                  </div>
                 </li>
               );
             })}
@@ -371,7 +390,27 @@ export function StorageTab({ core, onDataChanged }: { core: Core; onDataChanged:
           setConfirm(undefined);
           setConfirmError(undefined);
         }}
-      />
+      >
+        {syncs ? (
+          <ChoiceList
+            legend="Where to clear it"
+            value={everywhere ? 'everywhere' : 'here'}
+            onChange={(value) => setEverywhere(value === 'everywhere')}
+            choices={[
+              {
+                value: 'here',
+                label: 'On this device',
+                hint: 'The app stops syncing here. Turning that on again in Sync settings brings the data back.',
+              },
+              {
+                value: 'everywhere',
+                label: 'On every device',
+                hint: 'Your other devices delete it the next time they sync.',
+              },
+            ]}
+          />
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

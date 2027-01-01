@@ -2,6 +2,7 @@ import type { AppInfo, Core, StorageUsage, StoredFile } from '@sandook/core';
 import { Badge, Button, Input, Label, Switch } from '@sandook/ui';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { describePermission, errorMessage } from '../format';
+import { useSyncs } from '../use-sync';
 import { AppIcon } from './brand-mark';
 import { PluginMoveDialog } from './plugin-move-dialog';
 import { PluginOfferDialog, type OfferContext } from './plugin-offer-dialog';
@@ -10,10 +11,13 @@ import { PluginRemoveDialog } from './plugin-remove-dialog';
 export function PluginsTab({
   core,
   apps,
+  initialUrl = '',
   onDataChanged,
 }: {
   core: Core;
   apps: AppInfo[];
+  /** Filled in for the user to check. */
+  initialUrl?: string;
   onDataChanged: () => void;
 }) {
   const switchId = useId();
@@ -23,7 +27,7 @@ export function PluginsTab({
   const [toggleBusy, setToggleBusy] = useState(false);
   const [toggleError, setToggleError] = useState<string | undefined>(undefined);
 
-  const [installUrl, setInstallUrl] = useState('');
+  const [installUrl, setInstallUrl] = useState(initialUrl);
   const [installBusy, setInstallBusy] = useState(false);
   const [installError, setInstallError] = useState<string | undefined>(undefined);
 
@@ -194,12 +198,12 @@ export function PluginsTab({
     }
   };
 
-  const handleRemove = async (deleteData: boolean) => {
+  const handleRemove = async (deleteData: boolean, everywhere: boolean) => {
     if (!removeTarget) return;
     setRemoveBusy(true);
     setRemoveError(undefined);
     try {
-      await core.plugins.remove(removeTarget.key, { deleteData });
+      await core.plugins.remove(removeTarget.key, { deleteData, everywhere });
       setPluginNotice(
         deleteData
           ? `Removed ${removeTarget.manifest.name} and deleted its data.`
@@ -419,7 +423,8 @@ export function PluginsTab({
         fileCount={removeFileCount}
         busy={removeBusy}
         error={removeError}
-        onRemove={(deleteData) => void handleRemove(deleteData)}
+        syncs={useSyncs(core, removeTarget?.key)}
+        onRemove={(deleteData, everywhere) => void handleRemove(deleteData, everywhere)}
         onClose={() => setRemoveTarget(undefined)}
       />
     </div>

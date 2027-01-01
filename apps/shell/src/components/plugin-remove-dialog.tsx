@@ -16,6 +16,7 @@ export function PluginRemoveDialog({
   fileCount,
   busy,
   error,
+  syncs,
   onRemove,
   onClose,
 }: {
@@ -24,7 +25,9 @@ export function PluginRemoveDialog({
   fileCount: number;
   busy: boolean;
   error: string | undefined;
-  onRemove: (deleteData: boolean) => void;
+  /** Other devices have this data too. */
+  syncs: boolean;
+  onRemove: (deleteData: boolean, everywhere: boolean) => void;
   onClose: () => void;
 }) {
   return (
@@ -50,12 +53,17 @@ export function PluginRemoveDialog({
           </p>
         ) : null}
         <DialogFooter className="sm:flex-col sm:items-stretch">
-          <Button variant="outline" disabled={busy} onClick={() => onRemove(false)}>
+          <Button variant="outline" disabled={busy} onClick={() => onRemove(false, false)}>
             Remove and keep data
           </Button>
-          <Button variant="destructive" disabled={busy} onClick={() => onRemove(true)}>
-            Remove and delete data
+          <Button variant="destructive" disabled={busy} onClick={() => onRemove(true, false)}>
+            {syncs ? 'Remove and delete data on this device' : 'Remove and delete data'}
           </Button>
+          {syncs ? (
+            <Button variant="destructive" disabled={busy} onClick={() => onRemove(true, true)}>
+              Remove and delete data on every device
+            </Button>
+          ) : null}
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             Cancel
           </Button>

@@ -1,0 +1,386 @@
+import type { AppInfo, Core, SyncStatus } from '@sandook/core';
+import { SdkError } from '@sandook/sdk';
+import { Button, Input, Label, Switch } from '@sandook/ui';
+import { useEffect, useId, useRef, useState } from 'react';
+import { errorMessage, formatBytes, formatDateTime, plural } from '../format';
+import { readLinkHash } from '../link-url';
+import { useSyncStatus } from '../use-sync';
+import { ConfirmDialog } from './confirm-dialog';
+import { LinkOfferDialog, type OfferState } from './link-offer-dialog';
+import { NetworkFields, networkOf, NO_NETWORK, relaysOf, type NetworkText } from './network-fields';
+
+type LinkStatus = SyncStatus['links'][number];
+
+const SECTION = 'flex flex-col gap-4 rounded-lg border border-border bg-card p-5 sm:p-6';
+const REASONS: Record<NonNullable<LinkStatus['reason']>, string> = {
+  relays: 'No relay could be reached. Trying again soon.',
+  blocked:
+    'The devices found each other but could not connect. Try the same Wi-Fi, a TURN server or a sync file.',
+  'update-here': 'The other device has a newer Sandook. Reload this one to update it.',
+  'update-there': 'The other device has an older Sandook. Reload it to update it.',
+  'same-device':
+    'Both browsers have the same device ID, because one profile is a copy of the other. They cannot sync.',
+  quota: 'This device is out of storage space. Make room, then turn sync off and on.',
+  error: 'Something went wrong. Trying again soon.',
+};
+
+function describeLink(link: LinkStatus): string {
+  if (link.reason) return REASONS[link.reason];
+  switch (link.state) {
+    case 'connecting':
+      return 'Connecting';
+    case 'comparing':
+      return 'Comparing';
+    case 'sending':
+      return `Sending ${plural(link.waiting, 'record')}`;
+    case 'up-to-date':
+      return 'Up to date';
+    default:
+      return link.lastSynced === undefined
+        ? 'Not connected. Open Sandook on the other device.'
+        : `Not connected. Last in step ${formatDateTime(link.lastSynced)}.`;
+  }
+}
+
+function describeFiles({ waiting, bytes, broken }: SyncStatus['files']): string | undefined {
+  const parts = [
+    ...(waiting > 0 ? [`${plural(waiting, 'file')} (${formatBytes(bytes)}) still to come.`] : []),
+    ...(broken > 0 ? [`${plural(broken, 'file')} arrived damaged twice.`] : []),
+  ];
+  return parts.join(' ') || undefined;
+}
+
+export function SyncTab({ core, apps }: { core: Core; apps: AppInfo[] }) {
+  const nameId = useId();
+  const codeId = useId();
+  const switchId = useId();
+  const { status, error } = useSyncStatus(core);
+
+  const [target] = useState(() => readLinkHash(window.location.hash));
+  const [code, setCode] = useState(target?.code ?? '');
+  const [network, setNetwork] = useState<NetworkText>({
+    ...NO_NETWORK,
+    relays: target?.relays.join('\n') ?? '',
+  });
+  const [name, setName] = useState<string | undefined>(undefined);
+  const [offer, setOffer] = useState<OfferState | undefined>(undefined);
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [changeError, setChangeError] = useState<string | undefined>(undefined);
+  const [unlinking, setUnlinking] = useState<LinkStatus | undefined>(undefined);
+  const [unlinkBusy, setUnlinkBusy] = useState(false);
+  const pairing = useRef<AbortController | undefined>(undefined);
+
+  useEffect(() => {
+    // The code stays out of the history.
+    if (readLinkHash(window.location.hash)) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    return () => pairing.current?.abort();
+  }, []);
+
+  const startPairing = () => {
+    pairing.current?.abort();
+    const controller = new AbortController();
+    pairing.current = controller;
+    setNotice(undefined);
+    setJoinError(undefined);
+    return controller.signal;
+  };
+
+  const showCode = async () => {
+    const signal = startPairing();
+    let refused = false;
+    const show = (next: OfferState | undefined) => {
+      if (!signal.aborted) setOffer(next);
+    };
+    try {
+      const made = await core.sync.offerLink({
+        network: networkOf(network),
+        signal,
+        confirm: ({ name: other }) =>
+          new Promise<boolean>((resolve) =>
+            show({
+              step: 'confirm',
+              name: other,
+              answer: (agreed) => {
+                refused = !agreed;
+                show(agreed ? { step: 'linking' } : undefined);
+                resolve(agreed);
+              },
+            }),
+          ),
+      });
+      setOffer((current) =>
+        signal.aborted || current?.step === 'confirm'
+          ? current
+          : { step: 'code', code: made.code, expiresAt: made.expiresAt, relays: relaysOf(network) },
+      );
+      const link = await made.done;
+      show(undefined);
+      setNotice(`Linked with ${link.name}.`);
+    } catch (err) {
+      if (refused || (err instanceof SdkError && err.code === 'cancelled')) return;
+      show({ step: 'failed', error: errorMessage(err, 'Could not link the devices.') });
+    }
+  };
+  const closeOffer = () => {
+    if (offer?.step === 'confirm') offer.answer(false);
+    else pairing.current?.abort();
+    setOffer(undefined);
+  };
+
+  const enterCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const signal = startPairing();
+    setJoining(true);
+    try {
+      const link = await core.sync.acceptLink(code, { network: networkOf(network), signal });
+      setCode('');
+      setNotice(`Linked with ${link.name}.`);
+    } catch (err) {
+      if (err instanceof SdkError && err.code === 'cancelled') return;
+      setJoinError(errorMessage(err, 'Could not link the devices.'));
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const change = async (run: () => Promise<void>) => {
+    setChangeError(undefined);
+    try {
+      await run();
+      return true;
+    } catch (err) {
+      setChangeError(errorMessage(err, 'Could not save this change.'));
+      return false;
+    }
+  };
+
+  if (!status) {
+    return error ? (
+      <p role="alert" className="text-sm text-destructive">
+        {error}
+      </p>
+    ) : (
+      <p className="text-sm text-muted-foreground">Loading sync settings...</p>
+    );
+  }
+
+  const linked = status.links.length > 0;
+  const files = describeFiles(status.files);
+  const ownName = name ?? status.device.name;
+
+  return (
+    <div className="flex flex-col gap-5">
+      {notice ? (
+        <p role="status" className="text-sm text-success">
+          {notice}
+        </p>
+      ) : null}
+      {changeError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {changeError}
+        </p>
+      ) : null}
+
+      {linked ? (
+        <section className={SECTION} aria-labelledby="linked-heading">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="linked-heading" className="text-lg font-semibold text-foreground">
+                Linked devices
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Devices sync while both have Sandook open.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Label htmlFor={switchId}>Sync</Label>
+              <Switch
+                id={switchId}
+                checked={status.enabled}
+                onCheckedChange={(enabled) => void change(() => core.sync.setEnabled(enabled))}
+              />
+            </div>
+          </div>
+          <ul className="flex flex-col">
+            {status.links.map((link) => (
+              <li
+                key={link.id}
+                className="flex items-center justify-between gap-3 border-t border-border py-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-foreground">{link.name}</p>
+                  <p
+                    className={`text-sm ${link.reason ? 'text-warning' : 'text-muted-foreground'}`}
+                  >
+                    {status.enabled ? describeLink(link) : 'Sync is off'}
+                  </p>
+                  {link.skipped > 0 ? (
+                    <p className="text-sm text-warning">
+                      Skipped {plural(link.skipped, 'damaged record')}.
+                    </p>
+                  ) : null}
+                </div>
+                <Button variant="quiet-destructive" onClick={() => setUnlinking(link)}>
+                  Unlink
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {files ? <p className="text-sm text-muted-foreground">{files}</p> : null}
+        </section>
+      ) : null}
+
+      {status.paused.length > 0 ? (
+        <section className={SECTION} aria-labelledby="paused-heading">
+          <div>
+            <h2 id="paused-heading" className="text-lg font-semibold text-foreground">
+              Not syncing on this device
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              You cleared these apps here. Syncing one again brings back what your other devices
+              have.
+            </p>
+          </div>
+          <ul className="flex flex-col">
+            {status.paused.map((key) => (
+              <li
+                key={key}
+                className="flex items-center justify-between gap-3 border-t border-border py-3"
+              >
+                <span className="min-w-0 truncate font-semibold text-foreground">
+                  {apps.find((app) => app.key === key)?.manifest.name ?? key}
+                </span>
+                <Button
+                  variant="outline"
+                  onClick={() => void change(() => core.sync.setPaused(key, false))}
+                >
+                  Sync again
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section className={SECTION} aria-labelledby="link-heading">
+        <div className="flex max-w-xl flex-col gap-2 text-sm text-muted-foreground">
+          <h2 id="link-heading" className="text-lg font-semibold text-foreground">
+            {linked ? 'Link another device' : 'Link a device'}
+          </h2>
+          <p>Both devices will hold everything that syncs from both of them.</p>
+          {linked ? null : (
+            <>
+              <p>
+                Until you link one, Sandook contacts no one. After that, devices find each other
+                through public Nostr relays and a STUN server from Cloudflare. They see your IP
+                address and when you are online, and relays see which two devices belong together.
+              </p>
+              <p>
+                Your records and files go straight from device to device, encrypted. They never pass
+                through those servers.
+              </p>
+            </>
+          )}
+        </div>
+        <div>
+          <Button onClick={() => void showCode()} disabled={joining}>
+            Show a code
+          </Button>
+        </div>
+        <form
+          onSubmit={(event) => void enterCode(event)}
+          className="flex max-w-xl flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-end"
+        >
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Label htmlFor={codeId}>Code from the other device</Label>
+            <Input
+              id={codeId}
+              className="font-mono"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              value={code}
+              disabled={joining}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </div>
+          {joining ? (
+            <Button type="button" variant="outline" onClick={() => pairing.current?.abort()}>
+              Cancel
+            </Button>
+          ) : (
+            <Button type="submit" variant="outline" disabled={!code.trim()}>
+              Link this device
+            </Button>
+          )}
+        </form>
+        {joining ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Looking for the other device. Confirm the link there.
+          </p>
+        ) : null}
+        {joinError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {joinError}
+          </p>
+        ) : null}
+        <NetworkFields value={network} onChange={setNetwork} />
+      </section>
+
+      <section className={SECTION}>
+        <form
+          className="flex max-w-md flex-col gap-2 sm:flex-row sm:items-end"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void change(() => core.sync.setDeviceName(ownName)).then(
+              (saved) => saved && setName(undefined),
+            );
+          }}
+        >
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Label htmlFor={nameId} className="text-lg font-semibold">
+              Name of this device
+            </Label>
+            <Input
+              id={nameId}
+              maxLength={100}
+              value={ownName}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={!ownName.trim() || ownName === status.device.name}
+          >
+            Save name
+          </Button>
+        </form>
+      </section>
+
+      <LinkOfferDialog state={offer} onRetry={() => void showCode()} onClose={closeOffer} />
+      <ConfirmDialog
+        open={Boolean(unlinking)}
+        title={`Unlink ${unlinking?.name ?? ''}`}
+        description="The two devices stop syncing. What was already synced stays on both. If the other one is not connected now, unlink it there too."
+        confirmLabel="Unlink"
+        destructive
+        busy={unlinkBusy}
+        error={changeError}
+        onConfirm={() => {
+          if (!unlinking) return;
+          setUnlinkBusy(true);
+          void change(() => core.sync.unlink(unlinking.id)).then((done) => {
+            setUnlinkBusy(false);
+            if (done) setUnlinking(undefined);
+          });
+        }}
+        onClose={() => setUnlinking(undefined)}
+      />
+    </div>
+  );
+}

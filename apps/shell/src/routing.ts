@@ -3,7 +3,13 @@ import type { Stop } from '@sandook/sdk';
 import type { SettingsTab, ShellRoute } from './types';
 
 const INTERNAL_KEY_RE = /^[a-z][a-z0-9-]{1,39}$/;
-const SETTINGS_TABS: readonly SettingsTab[] = ['appearance', 'storage', 'backup', 'plugins'];
+export const SETTINGS_TABS: readonly SettingsTab[] = [
+  'appearance',
+  'sync',
+  'storage',
+  'backup',
+  'plugins',
+];
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';

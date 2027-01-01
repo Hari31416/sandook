@@ -4,7 +4,10 @@ import { expect } from 'vitest';
 
 export const shown = (locator: Locator) => locator.waitFor();
 
-export async function goTo(page: Page, name: 'Appearance' | 'Storage' | 'Backup' | 'Plugins') {
+export async function goTo(
+  page: Page,
+  name: 'Appearance' | 'Sync' | 'Storage' | 'Backup' | 'Plugins',
+) {
   await page
     .getByRole('navigation', { name: 'Primary' })
     .locator('..')
@@ -112,19 +115,19 @@ export async function previewRestore(
 ) {
   await goTo(page, 'Backup');
   const section = page.getByRole('region', { name: 'Restore backup' });
-  await section.getByLabel('Backup file').setInputFiles(file);
+  await section.getByLabel('Backup or sync file').setInputFiles(file);
   await section.getByLabel('Passphrase', { exact: true }).fill(passphrase);
   await section.getByRole('radio', { name: new RegExp(`^${mode}`) }).check();
   await section.getByRole('button', { name: 'Preview restore' }).click();
 }
 
 export const applyButton = (page: Page) =>
-  page.getByRole('button', { name: /^(Merge backup|Replace and restore)$/ });
+  page.getByRole('button', { name: /^(Merge backup|Merge sync file|Replace and restore)$/ });
 
 export async function restore(page: Page, file: string, mode: 'Merge' | 'Replace' = 'Merge') {
   await previewRestore(page, file, mode);
   await applyButton(page).click();
-  await shown(page.getByText(/^Backup (merged|restored)/));
+  await shown(page.getByText(/^(Backup|Sync file) (merged|restored)/));
 }
 
 /** The "Data by app" rows in the storage settings. */

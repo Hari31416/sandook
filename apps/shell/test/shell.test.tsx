@@ -151,7 +151,7 @@ describe('Sandook shell', () => {
     await user.click(await screen.findByRole('button', { name: 'Ask the browser to keep it' }));
     expect(await screen.findByText(/The browser said no for now/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Make a backup' }));
-    expect(await screen.findByRole('heading', { name: 'Export backup' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Export' })).toBeInTheDocument();
     expect(screen.queryByText(/The browser said no for now/)).not.toBeInTheDocument();
   });
 
@@ -311,7 +311,7 @@ describe('Sandook shell', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Clear data' }));
     await waitFor(() => {
-      expect(clearSpy).toHaveBeenCalledWith('journal');
+      expect(clearSpy).toHaveBeenCalledWith('journal', { everywhere: false });
     });
   });
 
@@ -341,7 +341,7 @@ describe('Sandook shell', () => {
     cleanups.push(ctx.cleanupShell);
     const exportSpy = vi.spyOn(ctx.core.backup, 'export');
 
-    await screen.findByRole('heading', { name: 'Export backup' });
+    await screen.findByRole('heading', { name: 'Export' });
     expect(screen.getByText(/A lost passphrase cannot be recovered/i)).toBeInTheDocument();
 
     const passInput = screen.getAllByLabelText('Passphrase')[0] as HTMLInputElement;
@@ -370,7 +370,7 @@ describe('Sandook shell', () => {
     const restoreSpy = vi.spyOn(ctx.core.backup, 'restore');
 
     await screen.findByRole('heading', { name: 'Restore backup' });
-    const fileInput = screen.getByLabelText('Backup file');
+    const fileInput = screen.getByLabelText('Backup or sync file');
     const file = new File(['fake'], 'sandook.sandook', { type: 'application/octet-stream' });
     await user.upload(fileInput, file);
 

@@ -1,10 +1,11 @@
 import type { Core, RestoreMode, RestorePreview } from '@sandook/core';
 import { SdkError } from '@sandook/sdk';
-import { Badge, Button, Input, Label } from '@sandook/ui';
+import { Badge, Button, Input, Label, Switch } from '@sandook/ui';
 import { Download, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
 import { errorMessage, formatBytes, formatDateSlug, formatDateTime, plural } from '../format';
 import { triggerBrowserDownload } from '../shell-hooks';
+import { ChoiceList } from './choice-list';
 
 export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: () => void }) {
   const exportPassId = useId();
@@ -12,6 +13,10 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
   const restoreFileId = useId();
   const restorePassId = useId();
 
+  const contentId = useId();
+
+  const [exportKind, setExportKind] = useState<'backup' | 'sync'>('backup');
+  const [withContent, setWithContent] = useState(true);
   const [exportPass, setExportPass] = useState('');
   const [exportConfirm, setExportConfirm] = useState('');
   const [exportBusy, setExportBusy] = useState(false);
@@ -33,7 +38,7 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
     setExportNotice(undefined);
 
     if (!exportPass) {
-      setExportError('Choose a passphrase to encrypt this backup.');
+      setExportError('Choose a passphrase to encrypt this file.');
       return;
     }
     if (exportPass !== exportConfirm) {
@@ -43,14 +48,17 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
 
     setExportBusy(true);
     try {
-      const blob = await core.backup.export(exportPass);
-      const filename = `sandook-backup-${formatDateSlug()}.sandook`;
+      const blob =
+        exportKind === 'sync'
+          ? await core.sync.exportFile(exportPass, { content: withContent })
+          : await core.backup.export(exportPass);
+      const filename = `sandook-${exportKind}-${formatDateSlug()}.sandook`;
       triggerBrowserDownload(filename, blob);
       setExportPass('');
       setExportConfirm('');
       setExportNotice(`Exported ${filename} (${formatBytes(blob.size)}).`);
     } catch (err) {
-      setExportError(errorMessage(err, 'Could not export backup.'));
+      setExportError(errorMessage(err, 'Could not export the file.'));
     } finally {
       setExportBusy(false);
     }
@@ -62,11 +70,11 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
     setRestoreNotice(undefined);
 
     if (!restoreFile) {
-      setRestoreError('Choose a backup file to preview.');
+      setRestoreError('Choose a file to preview.');
       return;
     }
     if (!restorePass) {
-      setRestoreError('Enter the passphrase for this backup.');
+      setRestoreError('Enter the passphrase for this file.');
       return;
     }
 
@@ -78,9 +86,11 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
       if (err instanceof SdkError && err.code === 'denied') {
         setRestoreError('Wrong passphrase.');
       } else if (err instanceof SdkError && err.code === 'invalid') {
-        setRestoreError('This backup file is damaged or not a valid Sandook backup.');
+        setRestoreError('This file is damaged or not from Sandook.');
+      } else if (err instanceof SdkError && err.code === 'unsupported') {
+        setRestoreError('A sync file can only be merged. Choose Merge.');
       } else {
-        setRestoreError(errorMessage(err, 'Could not read this backup file.'));
+        setRestoreError(errorMessage(err, 'Could not read this file.'));
       }
     } finally {
       setPreviewBusy(false);
@@ -112,7 +122,9 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
       setRestoreNotice(
         mode === 'replace'
           ? 'Backup restored by replacing this device. A later sync brings back newer data from other devices.'
-          : 'Backup merged into this device.',
+          : preview.kind === 'sync'
+            ? 'Sync file merged into this device.'
+            : 'Backup merged into this device.',
       );
       onDataChanged();
     } catch (err) {
@@ -130,11 +142,11 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
       >
         <div>
           <h2 id="export-heading" className="text-lg font-semibold text-foreground">
-            Export backup
+            Export
           </h2>
           <p className="max-w-xl text-sm text-muted-foreground">
-            Saves an encrypted copy of your records and files on this device. A lost passphrase
-            cannot be recovered.
+            Saves an encrypted copy of your records and files. A lost passphrase cannot be
+            recovered.
           </p>
         </div>
 
@@ -142,6 +154,29 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
           onSubmit={(event) => void handleExport(event)}
           className="flex max-w-md flex-col gap-3.5"
         >
+          <ChoiceList
+            legend="What to export"
+            value={exportKind}
+            onChange={setExportKind}
+            choices={[
+              {
+                value: 'backup',
+                label: 'Backup',
+                hint: 'Everything on this device, including plugins, to restore later.',
+              },
+              {
+                value: 'sync',
+                label: 'Sync file',
+                hint: 'What your devices share, to merge on another one without a network. Carry one each way to bring both in step.',
+              },
+            ]}
+          />
+          {exportKind === 'sync' ? (
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor={contentId}>Include the content of files</Label>
+              <Switch id={contentId} checked={withContent} onCheckedChange={setWithContent} />
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={exportPassId}>Passphrase</Label>
             <Input
@@ -175,7 +210,11 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
           <div>
             <Button type="submit" disabled={exportBusy}>
               <Download className="h-4 w-4" aria-hidden="true" />
-              {exportBusy ? 'Exporting...' : 'Export encrypted backup'}
+              {exportBusy
+                ? 'Exporting...'
+                : exportKind === 'sync'
+                  ? 'Export encrypted sync file'
+                  : 'Export encrypted backup'}
             </Button>
           </div>
         </form>
@@ -190,7 +229,8 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
             Restore backup
           </h2>
           <p className="max-w-xl text-sm text-muted-foreground">
-            Preview changes before applying a backup file. Nothing changes until you confirm.
+            Reads a backup or a sync file and shows what it would change. Nothing changes until you
+            confirm.
           </p>
         </div>
 
@@ -200,7 +240,7 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
             className="flex max-w-md flex-col gap-4"
           >
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={restoreFileId}>Backup file</Label>
+              <Label htmlFor={restoreFileId}>Backup or sync file</Label>
               <Input
                 id={restoreFileId}
                 type="file"
@@ -220,54 +260,24 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
               />
             </div>
 
-            <fieldset className="flex flex-col gap-2">
-              <legend className="pb-1 text-sm font-medium text-foreground">Restore mode</legend>
-              <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-md border p-3 text-sm ${
-                  restoreMode === 'merge'
-                    ? 'border-primary bg-primary-soft'
-                    : 'border-border bg-card hover:border-border-strong'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="restore-mode"
-                  value="merge"
-                  checked={restoreMode === 'merge'}
-                  onChange={() => setRestoreMode('merge')}
-                  className="mt-1 accent-[var(--sandook-accent)]"
-                />
-                <span>
-                  <span className="block font-medium text-foreground">Merge (default)</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Combines the backup with what is already on this device.
-                  </span>
-                </span>
-              </label>
-
-              <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-md border p-3 text-sm ${
-                  restoreMode === 'replace'
-                    ? 'border-destructive bg-destructive-soft'
-                    : 'border-border bg-card hover:border-border-strong'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="restore-mode"
-                  value="replace"
-                  checked={restoreMode === 'replace'}
-                  onChange={() => setRestoreMode('replace')}
-                  className="mt-1 accent-[var(--sandook-danger)]"
-                />
-                <span>
-                  <span className="block font-medium text-foreground">Replace</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Wipes this device first. A later sync brings back newer data from other devices.
-                  </span>
-                </span>
-              </label>
-            </fieldset>
+            <ChoiceList
+              legend="Restore mode"
+              value={restoreMode}
+              onChange={setRestoreMode}
+              choices={[
+                {
+                  value: 'merge',
+                  label: 'Merge (default)',
+                  hint: 'Combines the file with what is already on this device.',
+                },
+                {
+                  value: 'replace',
+                  label: 'Replace',
+                  hint: 'Wipes this device first. Only for backups. A later sync brings back newer data from other devices.',
+                  destructive: true,
+                },
+              ]}
+            />
 
             {restoreError ? (
               <p role="alert" className="text-sm text-destructive">
@@ -283,7 +293,7 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
             <div>
               <Button type="submit" variant="outline" disabled={previewBusy}>
                 <Upload className="h-4 w-4" aria-hidden="true" />
-                {previewBusy ? 'Reading backup...' : 'Preview restore'}
+                {previewBusy ? 'Reading file...' : 'Preview restore'}
               </Button>
             </div>
           </form>
@@ -293,7 +303,8 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
               <div>
                 <h3 className="text-base font-medium text-foreground">Restore preview</h3>
                 <p className="text-xs text-muted-foreground">
-                  Backup created {formatDateTime(preview.createdAt)}. Mode:{' '}
+                  {preview.kind === 'sync' ? 'Sync file' : 'Backup'} created{' '}
+                  {formatDateTime(preview.createdAt)}. Mode:{' '}
                   {preview.mode === 'replace' ? 'Replace' : 'Merge'}.
                 </p>
               </div>
@@ -364,7 +375,9 @@ export function BackupTab({ core, onDataChanged }: { core: Core; onDataChanged: 
                   ? 'Restoring...'
                   : preview.mode === 'replace'
                     ? 'Replace and restore'
-                    : 'Merge backup'}
+                    : preview.kind === 'sync'
+                      ? 'Merge sync file'
+                      : 'Merge backup'}
               </Button>
               <Button
                 variant="outline"
