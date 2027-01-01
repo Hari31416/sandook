@@ -2,6 +2,7 @@
 // for other versions, checks what arrived while it was not installed, and rebuilds indexes.
 import { SdkError } from '@sandook/sdk';
 import { migrateStates, type Migrations } from './apply/migrate-state.js';
+import { hold } from './apply/commit.js';
 import { checkState, type HeldReason } from './apply/prepare.js';
 import { retryHeld } from './apply/retry.js';
 import { Changed } from './changes.js';
@@ -66,7 +67,7 @@ async function fold(
       const marks = new Changed();
       for (const { row, state, others, held, indexes, checked, unchecked } of plan) {
         const { collection, id } = row;
-        for (const each of held) await db.held.add({ app, collection, id, ...each });
+        for (const each of held) await hold(db, { app, collection, id, ...each });
         if (held.length) marks.add(app, collection);
         if (!state) {
           await db.records.delete(rowKey(row));
@@ -78,7 +79,9 @@ async function fold(
         await db.records.put(
           makeRow({ app, collection, id, state, others, rev, indexes, checked, unchecked }),
         );
-        if (!same) marks.add(app, collection, id);
+        const before = canonical(rowStates(row));
+        // Folding the states of other versions changes the digest, if not what the app reads.
+        if (before !== canonical([state, ...(others ?? [])])) marks.add(app, collection, id);
       }
       await db.meta.put({ key: `app:${app}`, value: canonical(registration.collections) });
       return marks.list();

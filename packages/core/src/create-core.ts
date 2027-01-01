@@ -6,7 +6,7 @@ import { createRegistry } from './app/registry.js';
 import { createTopics } from './app/topics.js';
 import { createBackup } from './backup/backup.js';
 import type { Kdf } from './backup/format.js';
-import { CORE_APP } from './core-data.js';
+import { CORE_APP, DEVICES } from './core-data.js';
 import type { AppInfo, Core, CoreOptions, CreateCore } from './core.js';
 import { contentStore, opfsRoot } from './files/content.js';
 import { createFiles, fileLocks } from './files/files.js';
@@ -45,9 +45,14 @@ export async function composeCore(
   const moves = createMoves({ plugins: pluginStore, store, files, locks, name });
   const topics = createTopics(name);
 
-  async function clearData(app: string) {
-    await store.clearApp(app);
-    await files.clearApp(app);
+  async function clearData(app: string, { everywhere = false } = {}) {
+    if (everywhere) {
+      await store.deleteApp(app);
+      await files.removeApp(app);
+    } else {
+      await store.clearApp(app);
+      await files.clearApp(app);
+    }
     topics.emit('records', 'files', 'storage');
   }
 
@@ -111,9 +116,11 @@ export async function composeCore(
   await moves.recover();
   await registry.sync();
   topics.onOtherTab(() => void reload().catch((error: unknown) => console.error(error)));
-  const unsubscribe = store.subscribe(({ app }) =>
-    topics.emit(app === CORE_APP ? 'files' : 'records', 'storage'),
-  );
+  const unsubscribe = store.subscribe(({ app, collection }) => {
+    // A new name shows in the list of held records.
+    if (app === CORE_APP && collection === DEVICES) topics.emit('sync', 'records');
+    else topics.emit(app === CORE_APP ? 'files' : 'records', 'storage');
+  });
   // Not awaited: another tab's export can hold it back.
   void files.collectGarbage().catch((error: unknown) => console.error(error));
 

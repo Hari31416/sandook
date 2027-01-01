@@ -1,13 +1,19 @@
 // Whole-app operations: clear, move, export, wipe and counts.
 import { Changed } from './changes.js';
+import { latestClock, nextClock } from './clock.js';
 import { appHeld, appRows, rowKey, type Context } from './context.js';
+import { readDevice, saveDevice } from './device.js';
 import { byteLength, canonical } from './json.js';
 import { joinStates, kindOf } from './merge/merge.js';
-import type { RecordState, State } from './merge/state.js';
+import { maxClock, type RecordState, type State } from './merge/state.js';
 import { view } from './merge/view.js';
-import { TOP } from './records/db.js';
+import { writeState } from './merge/write.js';
+import { TOP, type Row } from './records/db.js';
 import { makeRow, rowStates } from './records/rows.js';
 
+const keyOf = (row: Parameters<typeof rowKey>[0]) => JSON.stringify(rowKey(row));
+
+/** On this device only: no deletion markers, so a sync can bring the records back. */
 export async function clearApp(context: Context, app: string): Promise<void> {
   const { db } = context;
   const changed = await db.transaction('rw', db.records, db.held, db.meta, async () => {
@@ -17,6 +23,85 @@ export async function clearApp(context: Context, app: string): Promise<void> {
     await appRows(context, app).delete();
     await appHeld(context, app).delete();
     await db.meta.bulkDelete([`app:${app}`, `limit:${app}`]);
+    return marks.list();
+  });
+  context.changes.emit(changed);
+}
+
+/**
+ * Deletes an app's records on every device that syncs: each gets a deletion marker, in each schema
+ * version stored. Collections that do not sync are only cleared.
+ */
+export async function deleteApp(
+  context: Context,
+  app: string,
+  syncs: (app: string, collection: string) => boolean,
+): Promise<void> {
+  const { db } = context;
+  const changed = await db.transaction('rw', db.records, db.held, db.meta, async () => {
+    const marks = new Changed();
+    const device = await readDevice(db);
+    const held = await appHeld(context, app).toArray();
+    const rows = new Map((await appRows(context, app).toArray()).map((row) => [keyOf(row), row]));
+
+    // The device clock has not moved past changes that are held.
+    for (const { state, reason } of held) {
+      if (reason.kind !== 'clock-ahead') device.clock = latestClock(device.clock, maxClock(state));
+    }
+
+    /** One write, however many states the record has. */
+    const marker = () => {
+      device.clock = nextClock(device.clock, context.now(), device.device);
+      const clock = device.clock;
+      const n = ++device.seq;
+      return (state: State): State => {
+        const { merge, schema: version } = state;
+        const write = { merge, version, schema: {}, clock, device: device.device, n };
+        return writeState(state, { op: 'delete' }, { ...write, covers: undefined }) ?? state;
+      };
+    };
+    const markers = new Map<string, (state: State) => State>();
+    const markerOf = (key: string) => {
+      const found = markers.get(key) ?? marker();
+      markers.set(key, found);
+      return found;
+    };
+
+    const puts: Row[] = [];
+    const removed: Row[] = [];
+    for (const [key, row] of rows) {
+      marks.add(app, row.collection, row.id);
+      if (!syncs(app, row.collection)) {
+        removed.push(row);
+        continue;
+      }
+      const remove = markerOf(key);
+      puts.push(
+        makeRow({
+          app,
+          collection: row.collection,
+          id: row.id,
+          state: remove(row.state),
+          others: row.others?.map(remove),
+          rev: context.newId(),
+          checked: row.checked,
+          unchecked: row.unchecked !== undefined,
+        }),
+      );
+    }
+    await db.records.bulkPut(puts);
+    await db.records.bulkDelete(removed.map(rowKey));
+
+    for (const row of held) {
+      marks.add(app, row.collection, row.id);
+      const seq = row.seq as number;
+      // A marker cannot win over a clock that is ahead, so those go from this device only.
+      if (row.reason.kind === 'clock-ahead' || !syncs(app, row.collection)) {
+        await db.held.delete(seq);
+      } else await db.held.update(seq, { state: markerOf(keyOf(row))(row.state) });
+    }
+    await db.meta.delete(`limit:${app}`);
+    await saveDevice(db, device);
     return marks.list();
   });
   context.changes.emit(changed);
@@ -44,6 +129,10 @@ export async function moveApp(context: Context, from: string, to: string): Promi
       marks.add(from, collection, id);
       marks.add(to, collection, id);
     }
+    await appHeld(context, from).each(({ collection, id }) => {
+      marks.add(from, collection, id);
+      marks.add(to, collection, id);
+    });
     await appHeld(context, from).modify({ app: to });
     await db.meta.bulkDelete([`app:${from}`, `app:${to}`]);
     return marks.list();
@@ -148,7 +237,9 @@ export async function editStates(
       marks.add(app, collection, row.id);
     });
     await appHeld(context, app).modify((row) => {
-      if (row.collection === collection) row.state = edit(row.state);
+      if (row.collection !== collection) return;
+      row.state = edit(row.state);
+      marks.add(app, collection, row.id);
     });
     return marks.list();
   });

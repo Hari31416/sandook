@@ -26,7 +26,7 @@ export interface PluginsOptions {
   sdk(key: AppKey): Promise<Sdk>;
   /** Carries records and file access to the new key. */
   moveData(from: AppKey, to: AppKey): Promise<void>;
-  deleteData(key: AppKey): Promise<void>;
+  deleteData(key: AppKey, options: { everywhere: boolean }): Promise<void>;
   /** The list of plugins or the developer setting changed. */
   changed(): void;
   /** Absolute URL of the frame document. Put it on a second site to keep a hung plugin apart. */
@@ -210,13 +210,13 @@ export function createPlugins(options: PluginsOptions): Plugins {
     },
     accept: (offerId) => exclusive(() => accept(offerId)),
     decline: async (offerId) => void offers.delete(offerId),
-    remove: (key, { deleteData }) =>
+    remove: (key, { deleteData, everywhere = false }) =>
       exclusive(async () => {
         await installed(key);
         await store.delete(key);
         stopAll(key);
         limiters.delete(key);
-        if (deleteData) await options.deleteData(key);
+        if (deleteData) await options.deleteData(key, { everywhere });
         options.changed();
       }),
   };

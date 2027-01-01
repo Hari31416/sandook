@@ -5,6 +5,8 @@ import type { Registration } from './context.js';
 /** No app can have this key: an internal ID has no "@", and a plugin's key is a URL. */
 export const CORE_APP = '@core';
 export const FILES = 'files';
+/** The name of each device, by its ID. */
+export const DEVICES = 'devices';
 
 export const isCoreKey = (app: string): boolean => app.startsWith('@');
 
@@ -28,4 +30,17 @@ const files: Collection = {
   },
 };
 
-export const coreRegistration: Registration = { name: 'Files', collections: { [FILES]: files } };
+const devices: Collection = {
+  version: 1,
+  merge: 'latest',
+  schema: {
+    type: 'object',
+    required: ['name'],
+    properties: { name: { type: 'string', maxLength: 100 } },
+  },
+};
+
+export const coreRegistration: Registration = {
+  name: 'Files',
+  collections: { [FILES]: files, [DEVICES]: devices },
+};

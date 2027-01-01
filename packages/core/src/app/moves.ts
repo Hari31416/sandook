@@ -27,6 +27,7 @@ export function createMoves({ plugins, store, files, locks, name }: MoveOptions)
         await plugins.beginMove({ from, to });
         try {
           await carry(from, to);
+          await plugins.rememberMove({ from, to });
         } catch (error) {
           // The plugins module now removes the new plugin, so the data goes back. If this fails too,
           // the note stays and the next start moves it back.
@@ -42,6 +43,7 @@ export function createMoves({ plugins, store, files, locks, name }: MoveOptions)
         for (const { from, to } of await plugins.moves()) {
           if (await plugins.get(to)) {
             await carry(from, to);
+            await plugins.rememberMove({ from, to });
             await plugins.delete(from);
           } else if (await plugins.get(from)) {
             await carry(to, from);

@@ -1,6 +1,7 @@
 // The lists behind Core.conflicts(), Core.held() and Core.search().
 import type { Collection, Hit } from '@sandook/sdk';
 import type { Context } from './context.js';
+import { CORE_APP, DEVICES } from './core-data.js';
 import type { Conflict, HeldRecord, RecordRef } from './core.js';
 import { own, type JsonObject } from './json.js';
 import { view } from './merge/view.js';
@@ -46,7 +47,18 @@ export async function conflicts(context: Context): Promise<Conflict[]> {
 
 export async function held(context: Context): Promise<HeldRecord[]> {
   const rows = await context.db.held.toArray();
-  return rows.map((row) => ({ ...ref(context, row), reason: row.reason }));
+  const names = new Map<string, string>();
+  await context.db.records
+    .where('[app+collection+id]')
+    .between([CORE_APP, DEVICES], [CORE_APP, DEVICES, TOP])
+    .each(({ id, state }) => {
+      const name = view(state)?.data.name;
+      if (typeof name === 'string') names.set(id, name);
+    });
+  return rows.map(({ reason, ...row }) => {
+    const deviceName = reason.kind === 'clock-ahead' ? names.get(reason.deviceId) : undefined;
+    return { ...ref(context, row), reason: { ...reason, ...(deviceName && { deviceName }) } };
+  });
 }
 
 /** Plain, case-insensitive text matching over the fields a manifest declares. */

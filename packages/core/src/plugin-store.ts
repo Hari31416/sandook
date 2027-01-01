@@ -2,6 +2,7 @@
 import { guard } from './errors.js';
 import type { InstalledPlugin, PluginStore } from './plugins/store.js';
 import type { CoreDb } from './records/db.js';
+import { forgetMove, rememberMove } from './sync/moved.js';
 
 const ALLOWED = 'installAllowed';
 const MOVE = 'move:';
@@ -16,6 +17,8 @@ export interface DurablePluginStore extends PluginStore {
   beginMove(move: Move): Promise<void>;
   endMove(from: string): Promise<void>;
   moves(): Promise<Move[]>;
+  /** So records that other devices still send under the old key are filed under the new one. */
+  rememberMove(move: Move): Promise<void>;
 }
 
 export function durablePluginStore(db: CoreDb): DurablePluginStore {
@@ -33,6 +36,7 @@ export function durablePluginStore(db: CoreDb): DurablePluginStore {
       write(async () => {
         await db.plugins.put(plugin);
         await db.pluginFiles.put({ key: plugin.key, files });
+        await forgetMove(db.local, plugin.key);
         if (movedFrom !== undefined) {
           await db.local.put({ key: MOVE + movedFrom, value: plugin.key });
         }
@@ -48,6 +52,7 @@ export function durablePluginStore(db: CoreDb): DurablePluginStore {
     beginMove: ({ from, to }) =>
       guard(async () => void (await db.local.put({ key: MOVE + from, value: to }))),
     endMove: (from) => guard(async () => await db.local.delete(MOVE + from)),
+    rememberMove: ({ from, to }) => write(() => rememberMove(db.local, from, to)),
     moves: () =>
       guard(async () => {
         const rows = await db.local.where('key').startsWith(MOVE).toArray();

@@ -4,7 +4,7 @@ import { applyStates, type ApplyOptions, type ApplyResult } from './apply/apply.
 import { retryHeld } from './apply/retry.js';
 import { Changes, type Change } from './changes.js';
 import type { Context, Registration } from './context.js';
-import { CORE_APP, coreRegistration, isCoreKey } from './core-data.js';
+import { CORE_APP, coreRegistration, DEVICES, isCoreKey } from './core-data.js';
 import type { Conflict, HeldRecord } from './core.js';
 import { ensureDevice } from './device.js';
 import { guard } from './errors.js';
@@ -14,6 +14,7 @@ import type { RecordState, State } from './merge/state.js';
 import { flush, openDb, type CoreDb } from './records/db.js';
 import { boundRecords } from './records/records.js';
 import { register, settle } from './register.js';
+import { createSyncStore, syncFilter, type SyncStore } from './sync/sync-store.js';
 
 export type { ApplyResult } from './apply/apply.js';
 export type { Change } from './changes.js';
@@ -54,7 +55,15 @@ export interface RecordStore {
   apply(states: RecordState[], options?: ApplyOptions): Promise<ApplyResult>;
   retryHeld(): Promise<void>;
   exportStates(app?: string): Promise<RecordState[]>;
+  /** On this device only. */
   clearApp(app: string): Promise<void>;
+  /** On every device that syncs. */
+  deleteApp(app: string): Promise<void>;
+  /** What other devices get and send. */
+  sync: SyncStore;
+  /** Undefined for a device that never gave one. */
+  deviceName(device: string): Promise<string | undefined>;
+  setDeviceName(name: string): Promise<void>;
   moveApp(from: string, to: string): Promise<void>;
   wipe(): Promise<void>;
   /** Waits until everything committed so far would survive a power cut. */
@@ -80,6 +89,9 @@ export async function createRecordStore({
     if (isCoreKey(app)) throw new SdkError('invalid', 'this key is reserved');
     return app;
   };
+
+  const coreRecords = boundRecords(context, CORE_APP);
+  const sync = createSyncStore(context, () => schedule());
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
@@ -121,7 +133,7 @@ export async function createRecordStore({
       }),
     unregister: (app) => void context.apps.delete(appKey(app)),
     records: (app) => boundRecords(context, appKey(app)),
-    coreRecords: boundRecords(context, CORE_APP),
+    coreRecords,
     installed: () =>
       [...context.apps]
         .filter(([app]) => !isCoreKey(app))
@@ -139,6 +151,26 @@ export async function createRecordStore({
       }),
     retryHeld: retry,
     exportStates: (app) => guard(() => maintenance.exportStates(context, app)),
+    deleteApp: (app) =>
+      guard(async () =>
+        maintenance.deleteApp(context, appKey(app), await syncFilter(context, true)),
+      ),
+    sync: {
+      collections: () => guard(sync.collections),
+      buckets: (app, collection) => guard(() => sync.buckets(app, collection)),
+      records: (app, collection, bucket) => guard(() => sync.records(app, collection, bucket)),
+      states: (app, collection, ids) => guard(() => sync.states(app, collection, ids)),
+      all: () => guard(sync.all),
+      apply: (inputs) => guard(() => sync.apply(inputs)),
+      paused: () => guard(sync.paused),
+      setPaused: (app, paused) => guard(() => sync.setPaused(appKey(app), paused)),
+    },
+    deviceName: async (device) =>
+      (await coreRecords.get<{ name: string }>(DEVICES, device))?.data.name,
+    setDeviceName: async (name) => {
+      const device = await guard(() => ensureDevice(db, newId));
+      await coreRecords.put(DEVICES, device, { name });
+    },
     clearApp: (app) => guard(() => maintenance.clearApp(context, appKey(app))),
     moveApp: (from, to) => guard(() => maintenance.moveApp(context, appKey(from), appKey(to))),
     wipe: () => guard(() => maintenance.wipe(context)),

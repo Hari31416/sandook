@@ -3,11 +3,11 @@ import { Changed } from '../changes.js';
 import { latestClock } from '../clock.js';
 import { rowKey, type Context } from '../context.js';
 import { canonical, own } from '../json.js';
-import { joinStates, kindOf } from '../merge/merge.js';
+import { joinStates, kindOf, mergeStates } from '../merge/merge.js';
 import { sameState } from '../merge/migrate.js';
 import { maxClock, type State } from '../merge/state.js';
 import { view } from '../merge/view.js';
-import type { HeldRow, Row } from '../records/db.js';
+import type { CoreDb, HeldRow, Row } from '../records/db.js';
 import { makeRow, rowStates } from '../records/rows.js';
 import type { Prepared } from './prepare.js';
 
@@ -20,9 +20,17 @@ export interface AppOutcome {
   held: number;
 }
 
+/** One record. */
+export interface Touched {
+  app: string;
+  collection: string;
+  id: string;
+}
+
 export interface Outcome {
   apps: AppOutcome[];
   changed: Changed;
+  touched: Touched[];
   /** Each record merged into, before and after. */
   rows: { before: Row | undefined; after: Row | undefined }[];
   /** The highest clock merged, for the device clock to move past. */
@@ -95,9 +103,13 @@ export async function commit(
 
   const changed = new Changed();
   const puts: Row[] = [];
+  const touched = new Map<string, Touched>();
+  const touch = ({ app, collection, id }: Touched) =>
+    touched.set(keyOf({ app, collection, id }), { app, collection, id });
   for (const { before, after } of rows.values()) {
     if (!after || after === before) continue;
     puts.push(after);
+    touch(after);
     changed.add(after.app, after.collection, after.id);
     const count = outcome(after.app);
     const was = before && view(before.state);
@@ -114,17 +126,38 @@ export async function commit(
     outcome(item.app).held++;
     changed.add(item.app, item.collection);
     if (dryRun) continue;
-    // Restoring the same backup twice must not hold the same change twice.
     const { app, collection, id, state, held: reason } = item;
-    const same = canonical(state);
-    const existing = await db.held
-      .where('[app+collection+id]')
-      .equals(rowKey(item))
-      .filter((row: HeldRow) => canonical(row.state) === same)
-      .first();
-    const seq = existing?.seq;
-    await db.held.put({ app, collection, id, state, reason, ...(seq !== undefined && { seq }) });
+    if (await hold(db, { app, collection, id, state, reason })) touch(item);
   }
 
-  return { apps: [...apps.values()], changed, rows: [...rows.values()], clock };
+  return {
+    apps: [...apps.values()],
+    changed,
+    touched: [...touched.values()],
+    rows: [...rows.values()],
+    clock,
+  };
+}
+
+/**
+ * Keeps a change that cannot be applied yet, and says whether that changed the stored states. Two
+ * held for the same reason become one, or every edit made on a newer device would add another. Not
+ * so for a clock that is ahead: the earlier one would have to wait for the later.
+ */
+export async function hold(db: CoreDb, row: Omit<HeldRow, 'seq'>): Promise<boolean> {
+  const existing = await db.held.where('[app+collection+id]').equals(rowKey(row)).toArray();
+  const twin = existing.find(
+    ({ state, reason }) =>
+      canonical(state) === canonical(row.state) ||
+      (reason.kind !== 'clock-ahead' &&
+        reason.kind === row.reason.kind &&
+        kindOf(state) === kindOf(row.state)),
+  );
+  if (!twin) {
+    await db.held.add(row);
+    return true;
+  }
+  const state = mergeStates(twin.state, row.state);
+  await db.held.put({ ...twin, state, reason: row.reason });
+  return canonical(state) !== canonical(twin.state);
 }

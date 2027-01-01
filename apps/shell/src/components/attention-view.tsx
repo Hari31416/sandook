@@ -102,10 +102,14 @@ export function AttentionView({
                 </div>
                 {item.reason.kind === 'clock-ahead' ? (
                   <p className="text-sm text-muted-foreground">
-                    Device{' '}
-                    <span className="rounded-[6px] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                      {shortDeviceId(item.reason.deviceId)}
-                    </span>{' '}
+                    {item.reason.deviceName ?? (
+                      <>
+                        Device{' '}
+                        <span className="rounded-[6px] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                          {shortDeviceId(item.reason.deviceId)}
+                        </span>
+                      </>
+                    )}{' '}
                     stamped this change more than 5 minutes ahead. It applies on{' '}
                     {formatDateTime(item.reason.appliesAt)}.
                   </p>

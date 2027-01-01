@@ -78,8 +78,11 @@ export interface Core {
      * Rejects with `unsupported` if this browser cannot contain a plugin.
      */
     mountPlugin(app: AppKey, container: HTMLElement): Promise<Stop>;
-    /** Deletes the app's records and its access to files. The app stays installed. */
-    clearData(app: AppKey): Promise<void>;
+    /**
+     * Deletes the app's records and its access to files. The app stays installed. `everywhere`
+     * deletes them on the devices this one syncs with too.
+     */
+    clearData(app: AppKey, options?: { everywhere?: boolean }): Promise<void>;
   };
   plugins: {
     /** The developer setting. While off, which is the default, every `offer` rejects with `denied`. */
@@ -97,7 +100,7 @@ export interface Core {
     offerMove(app: AppKey, manifestUrl: string): Promise<PluginOffer>;
     accept(offerId: string): Promise<AppKey>;
     decline(offerId: string): Promise<void>;
-    remove(app: AppKey, options: { deleteData: boolean }): Promise<void>;
+    remove(app: AppKey, options: { deleteData: boolean; everywhere?: boolean }): Promise<void>;
   };
   actions: {
     /** Actions that accept all of these types, for dropped files and the command palette. */
@@ -138,7 +141,7 @@ export interface Core {
   watch(fn: (topic: CoreTopic) => void): Stop;
 }
 
-export type CoreTopic = 'apps' | 'files' | 'storage' | 'records';
+export type CoreTopic = 'apps' | 'files' | 'storage' | 'records' | 'sync';
 
 export interface AppInfo {
   key: AppKey;
@@ -228,7 +231,7 @@ export interface Conflict extends RecordRef {
 /** A change that is kept but not applied. */
 export interface HeldRecord extends RecordRef {
   reason:
-    | { kind: 'clock-ahead'; deviceId: string; appliesAt: number }
+    | { kind: 'clock-ahead'; deviceId: string; deviceName?: string; appliesAt: number }
     | { kind: 'newer-version'; version: number }
     | { kind: 'invalid'; problems: string[] };
 }

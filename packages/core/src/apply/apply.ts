@@ -1,4 +1,4 @@
-// Record states from outside: a restore now, sync later.
+// Record states from outside: a restore or another device.
 import { SdkError } from '@sandook/sdk';
 import { Changed } from '../changes.js';
 import { latestClock } from '../clock.js';
@@ -8,7 +8,7 @@ import { canonical, toJson } from '../json.js';
 import { isRecordState } from '../merge/shape.js';
 import type { RecordState } from '../merge/state.js';
 import { view } from '../merge/view.js';
-import { commit, type AppOutcome, type Outcome } from './commit.js';
+import { commit, type AppOutcome, type Outcome, type Touched } from './commit.js';
 import { prepareAll, type Prepared } from './prepare.js';
 
 /** Far above a real state, which holds a few records' worth of data at most. */
@@ -16,6 +16,8 @@ const MAX_STATE_BYTES = 64 * 1024 * 1024;
 
 export interface ApplyResult {
   apps: AppOutcome[];
+  /** Records whose stored states changed, held ones included. Empty for a dry run. */
+  touched: Touched[];
 }
 
 export interface ApplyOptions {
@@ -28,45 +30,70 @@ export interface ApplyOptions {
   replace?: boolean;
 }
 
+/** A checked copy, or undefined if it is not a record state. */
+export function readState(input: unknown): RecordState | undefined {
+  try {
+    const copy = toJson(input, MAX_STATE_BYTES);
+    return isRecordState(copy) ? copy : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Rejects with `invalid`, changing nothing, if any input is not a record state. */
 export async function applyStates(
   context: Context,
   inputs: unknown[],
-  { dryRun = false, replace = false }: ApplyOptions = {},
+  options?: ApplyOptions,
 ): Promise<ApplyResult> {
   const states = inputs.map((input): RecordState => {
-    const copy = toJson(input, MAX_STATE_BYTES);
-    if (!isRecordState(copy)) throw new SdkError('invalid', 'this is not a record state');
-    return copy;
+    const state = readState(input);
+    if (!state) throw new SdkError('invalid', 'this is not a record state');
+    return state;
   });
+  return applyChecked(context, states, options);
+}
+
+/** For states that came from `readState`. */
+export async function applyChecked(
+  context: Context,
+  states: RecordState[],
+  { dryRun = false, replace = false }: ApplyOptions = {},
+): Promise<ApplyResult> {
   const prepared = await prepareAll(context, states);
 
   const { db } = context;
   const mode = dryRun ? 'r' : 'rw';
-  const { apps, changed } = await db.transaction(mode, db.records, db.held, db.meta, async () => {
-    if (dryRun) {
-      const outcome = await commit(context, prepared, true, replace);
-      return replace ? { ...outcome, apps: await compare(context, outcome, prepared) } : outcome;
-    }
-    const removed = new Changed();
-    if (replace) {
-      await db.records.each((row) => removed.add(row.app, row.collection, row.id));
-      await db.held.each((row) => removed.add(row.app, row.collection));
-      await Promise.all([db.records.clear(), db.held.clear(), db.meta.clear()]);
-      await db.meta.add({ key: 'device', value: context.newId() });
-    }
-    const outcome = await commit(context, prepared, false);
-    for (const { app, collection, ids } of outcome.changed.list()) {
-      removed.add(app, collection);
-      for (const id of ids) removed.add(app, collection, id);
-    }
-    const device = await readDevice(db);
-    device.clock = latestClock(device.clock, outcome.clock);
-    await saveDevice(db, device);
-    return { ...outcome, changed: removed };
-  });
+  const { apps, changed, touched } = await db.transaction(
+    mode,
+    db.records,
+    db.held,
+    db.meta,
+    async () => {
+      if (dryRun) {
+        const outcome = await commit(context, prepared, true, replace);
+        return replace ? { ...outcome, apps: await compare(context, outcome, prepared) } : outcome;
+      }
+      const removed = new Changed();
+      if (replace) {
+        await db.records.each((row) => removed.add(row.app, row.collection, row.id));
+        await db.held.each((row) => removed.add(row.app, row.collection));
+        await Promise.all([db.records.clear(), db.held.clear(), db.meta.clear()]);
+        await db.meta.add({ key: 'device', value: context.newId() });
+      }
+      const outcome = await commit(context, prepared, false);
+      for (const { app, collection, ids } of outcome.changed.list()) {
+        removed.add(app, collection);
+        for (const id of ids) removed.add(app, collection, id);
+      }
+      const device = await readDevice(db);
+      device.clock = latestClock(device.clock, outcome.clock);
+      await saveDevice(db, device);
+      return { ...outcome, changed: removed };
+    },
+  );
   if (!dryRun) context.changes.emit(changed.list());
-  return { apps };
+  return { apps, touched: dryRun ? [] : touched };
 }
 
 /** What replacing everything stored with these states would do to each app. */

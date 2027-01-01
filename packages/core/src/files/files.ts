@@ -52,6 +52,8 @@ export interface FilesModule {
   grant(app: string, ids: string[]): Promise<void>;
   /** For "clear data" and for removing an app with its data. */
   clearApp(app: string): Promise<void>;
+  /** Ends an app's access on every device that syncs. */
+  removeApp(app: string): Promise<void>;
   /** For a plugin that moved to another URL. */
   moveApp(from: string, to: string): Promise<void>;
   /** Bytes of the files one app can reach, from the records alone. */
@@ -121,6 +123,14 @@ export function createFiles({
 
   const setAccess = (id: string, app: string, allowed: boolean) =>
     records.update(FILES, id, { [ACCESS + app]: allowed });
+
+  async function updateAll(ids: string[], fields: Record<string, boolean>): Promise<void> {
+    for (let at = 0; at < ids.length; at += 1000) {
+      await records.batch(
+        ids.slice(at, at + 1000).map((id) => ({ op: 'update', collection: FILES, id, fields })),
+      );
+    }
+  }
 
   async function grant(app: string, ids: string[]): Promise<void> {
     await locks.meta(async () => {
@@ -222,17 +232,7 @@ export function createFiles({
                 throw new SdkError('denied', 'an app is still using one of these files');
               }
             }
-            const unique = [...new Set(ids)];
-            for (let at = 0; at < unique.length; at += 1000) {
-              await records.batch(
-                unique.slice(at, at + 1000).map((id) => ({
-                  op: 'update',
-                  collection: FILES,
-                  id,
-                  fields: { erased: true },
-                })),
-              );
-            }
+            await updateAll([...new Set(ids)], { erased: true });
           });
           await collectGarbage();
         }),
@@ -248,6 +248,16 @@ export function createFiles({
             ),
           ),
         ),
+      ),
+    removeApp: (app) =>
+      guard(() =>
+        locks.meta(async () => {
+          const mine = (await allFiles(records)).filter((file) => file.apps.includes(app));
+          await updateAll(
+            mine.map(({ id }) => id),
+            { [ACCESS + app]: false },
+          );
+        }),
       ),
     moveApp: (from, to) =>
       guard(() =>
