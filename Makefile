@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup dev run build format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
+.PHONY: help setup dev run build deploy format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
 
 help: ## Show the targets
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -16,6 +16,9 @@ run: ## Build and run the shell on the real core
 
 build: ## Build the shell and publishable packages
 	pnpm run build
+
+deploy: ## Build the shell and put it on Cloudflare (needs `wrangler login`)
+	pnpm --filter @sandook/shell run build && cd apps/shell && wrangler deploy
 
 format: ## Format all files
 	pnpm run format

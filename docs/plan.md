@@ -1,6 +1,6 @@
 # Sandook: plan
 
-Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. [Milestone 2](milestone-2.md) is built and waits for a check on a deployed host.
+Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. [Milestone 2](milestone-2.md) is built and deployed, and waits for a check between two real devices.
 
 Sandook (संदूक) is a trunk where a household keeps its things.
 
@@ -158,7 +158,7 @@ Not tested yet: an 8 GB machine and long-run leaks. Both belong in milestone 3.
 
 pnpm workspace, TypeScript (strict), React, Vite, Tailwind, shadcn, Dexie (inside core), Zod, Vitest, Playwright. Trystero for WebRTC pairing.
 
-The host must allow custom headers per path: COOP and COEP for multi-threaded WASM, CSP and `Connection-Allowlist` for the plugin frame. GitHub Pages cannot set them. Cloudflare can.
+The host must allow custom headers per path: COOP and COEP for multi-threaded WASM, CSP and `Connection-Allowlist` for the plugin frame. GitHub Pages cannot set them. Cloudflare can, and `make deploy` puts the shell on [sandook.hari31416.in](https://sandook.hari31416.in). Every page is sent with `no-transform`, or Cloudflare adds an analytics script to it.
 
 ```text
 apps/shell          the host app

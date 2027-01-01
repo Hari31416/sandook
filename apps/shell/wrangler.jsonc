@@ -1,0 +1,13 @@
+// Static files only. The build writes `_headers`, which the plugin sandbox depends on.
+{
+  "name": "sandook",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "sandook.hari31416.in", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    // The shell reads the path itself.
+    "not_found_handling": "single-page-application",
+  },
+}

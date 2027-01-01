@@ -40,7 +40,7 @@ const DOCUMENT = {
   'Cross-Origin-Resource-Policy': 'cross-origin',
   'X-Content-Type-Options': 'nosniff',
   // The HTTP cache is what serves them offline. A service worker never sees a sandboxed frame.
-  'Cache-Control': 'public, max-age=31536000, immutable',
+  'Cache-Control': 'public, max-age=31536000, immutable, no-transform',
 } as const;
 
 export const FRAME_HEADERS: Record<string, string> = {
@@ -70,6 +70,8 @@ export const PROBE_TARGET_HEADERS: Record<string, string> = {
 export function hostHeaders(frameUrl?: string): Record<string, string> {
   const frames = frameUrl ? [frameUrl, ...Object.values(probeUrls(frameUrl))].join(' ') : "'self'";
   return {
+    // Cloudflare's default, and `no-transform`: without it Cloudflare can add an analytics script.
+    'Cache-Control': 'public, max-age=0, must-revalidate, no-transform',
     'Content-Security-Policy': `frame-src ${frames}`,
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Embedder-Policy': 'require-corp',
