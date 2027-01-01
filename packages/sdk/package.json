@@ -2,6 +2,18 @@
   "name": "@sandook/sdk",
   "version": "0.1.0",
   "description": "Types and helpers for building Sandook apps",
+  "keywords": [
+    "sandook",
+    "plugin",
+    "local-first"
+  ],
+  "homepage": "https://github.com/Hari31416/sandook/blob/main/docs/plugin-guide.md",
+  "bugs": "https://github.com/Hari31416/sandook/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hari31416/sandook.git",
+    "directory": "packages/sdk"
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -26,6 +38,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "rm -rf dist && pnpm run build",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
