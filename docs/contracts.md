@@ -59,7 +59,7 @@ type JsonSchema = Record<string, unknown>
 
 **Identity.** An internal app is known by its `id`. An external plugin is known by its manifest URL, because anyone can claim an `id`. The core stores data under that key, so a plugin from another URL can never open it. Moving a plugin to a new URL needs the user's approval.
 
-**Internal or external is for good.** Nothing moves data between an `id` and a URL, so an app that ships with the shell stays internal, and one that started as a plugin stays a plugin. Ours are internal when they are in the shell's first set, such as Notes and PDF tools. Habits stays a plugin, as the reference for authors. Our plugins live at `https://<id>-sandook.hari31416.in/manifest.json`, one host for each, and that address does not change.
+**Internal or external is for good.** Nothing moves data between an `id` and a URL, so an app that ships with the shell stays internal, and one that started as a plugin stays a plugin. Ours are internal when they are in the shell's first set, such as Notes and PDF tools. Habits stays a plugin, as the reference for authors. A plugin's author picks where it is served, and should keep that address, since every device has to approve a move.
 
 **Entry.** `ui` runs in the page. `logic` runs in a worker and handles actions and migrations. An app with a screen and no actions needs only `ui`. An internal app's entries are lazy-loaded packages. An external plugin's are single files with pinned hashes. Each is one classic script that sets the global `sandookPlugin`, which is what a Vite library build in `iife` format produces.
 

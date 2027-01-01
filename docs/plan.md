@@ -160,7 +160,7 @@ Not tested yet: an 8 GB machine and long-run leaks. Both belong in milestone 3.
 
 pnpm workspace, TypeScript (strict), React, Vite, Tailwind, shadcn, Dexie (inside core), Zod, Vitest, Playwright. Trystero for WebRTC pairing.
 
-The host must allow custom headers per path: COOP and COEP for multi-threaded WASM, CSP and `Connection-Allowlist` for the plugin frame. GitHub Pages cannot set them. Cloudflare can, and `make deploy` puts the shell on [sandook.hari31416.in](https://sandook.hari31416.in). Every page is sent with `no-transform`, or Cloudflare adds an analytics script to it.
+The host must allow custom headers per path: COOP and COEP for multi-threaded WASM, CSP and `Connection-Allowlist` for the plugin frame. GitHub Pages cannot set them. Cloudflare can, and `make deploy` puts the shell on the domain set in `.env`. Ours is [sandook.hari31416.in](https://sandook.hari31416.in). Every page is sent with `no-transform`, or Cloudflare adds an analytics script to it.
 
 ```text
 apps/shell          the host app

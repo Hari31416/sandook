@@ -1,4 +1,6 @@
 .DEFAULT_GOAL := help
+# Where to deploy. Copy .env.example to .env.
+-include .env
 .PHONY: help setup dev run build deploy deploy-habits format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
 
 help: ## Show the targets
@@ -17,11 +19,13 @@ run: ## Build and run the shell on the real core
 build: ## Build the shell and publishable packages
 	pnpm run build
 
-deploy: ## Build the shell and put it on Cloudflare (needs `wrangler login`)
-	pnpm --filter @sandook/shell run build && cd apps/shell && wrangler deploy
+deploy: ## Build the shell and put it on SANDOOK_DOMAIN (needs `wrangler login`)
+	@test -n "$(SANDOOK_DOMAIN)" || { echo "Set SANDOOK_DOMAIN in .env (see .env.example)"; exit 1; }
+	pnpm --filter @sandook/shell run build && cd apps/shell && wrangler deploy --domain $(SANDOOK_DOMAIN)
 
-deploy-habits: ## Build the habit tracker and put it on Cloudflare
-	pnpm --filter @sandook/example-plugin run build && cd plugins/example && wrangler deploy
+deploy-habits: ## Build the habit tracker and put it on HABITS_DOMAIN
+	@test -n "$(HABITS_DOMAIN)" || { echo "Set HABITS_DOMAIN in .env (see .env.example)"; exit 1; }
+	pnpm --filter @sandook/example-plugin run build && cd plugins/example && wrangler deploy --domain $(HABITS_DOMAIN)
 
 format: ## Format all files
 	pnpm run format

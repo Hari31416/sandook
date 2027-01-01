@@ -4,7 +4,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "sandook.hari31416.in", "custom_domain": true }],
+  // The domain comes from SANDOOK_DOMAIN in .env, through the Makefile.
   "assets": {
     "directory": "./dist",
     // The shell reads the path itself.

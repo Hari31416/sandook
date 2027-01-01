@@ -15,6 +15,10 @@ make check
 
 `make help` lists the other commands.
 
+## Deploy
+
+To put your own copy on Cloudflare, copy `.env.example` to `.env`, set your domains, run `wrangler login`, then `make deploy`. `make deploy-habits` does the same for the example plugin.
+
 ## Licence
 
 MIT
