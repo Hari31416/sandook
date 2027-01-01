@@ -4,6 +4,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Ban,
+  ExternalLink,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { shelve } from '../shelves';
 import type { ShellRoute } from '../types';
+import { NEW_TAB, type Tile } from '../websites';
 import { AppIcon, SandookMark } from './brand-mark';
 
 const ITEM =
@@ -47,7 +49,7 @@ export function SidebarNav({
   onToggleCollapse,
   onCloseDrawer,
 }: {
-  apps: AppInfo[];
+  apps: Tile[];
   pinned: readonly AppKey[];
   route: ShellRoute;
   attentionCount: number;
@@ -189,37 +191,59 @@ export function SidebarNav({
                       content={status ? `${name}: ${status.label}` : name}
                       enabled={collapsed}
                     >
-                      <button
-                        type="button"
-                        aria-label={
-                          collapsed ? (status ? `${name}, ${status.label}` : name) : undefined
-                        }
-                        aria-current={isActive ? 'page' : undefined}
-                        onClick={() => onNavigate({ view: 'app', appKey: app.key, path: '/' })}
-                        className={cn(ITEM, itemShape(collapsed), itemState(isActive))}
-                      >
-                        <AppIcon app={app} size="sm" />
-                        {collapsed ? null : <span className="min-w-0 flex-1 truncate">{name}</span>}
-                        {status && collapsed ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-warm text-[#3a1030]"
-                          >
-                            <status.Icon className="h-2.5 w-2.5" />
-                          </span>
-                        ) : null}
-                        {status && !collapsed ? (
-                          <span
-                            className={cn(
-                              'inline-flex shrink-0 items-center gap-1 text-sm font-normal',
-                              !isActive && 'text-primary-warm',
-                            )}
-                          >
-                            <status.Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                            {status.label}
-                          </span>
-                        ) : null}
-                      </button>
+                      {app.url ? (
+                        <a
+                          href={app.url}
+                          {...NEW_TAB}
+                          aria-label={`${name} (opens in a new tab)`}
+                          className={cn(ITEM, itemShape(collapsed), itemState(false))}
+                        >
+                          <AppIcon key={app.iconUrl} app={app} size="sm" />
+                          {collapsed ? null : (
+                            <>
+                              <span className="min-w-0 flex-1 truncate">{name}</span>
+                              <ExternalLink
+                                className="h-3.5 w-3.5 shrink-0 text-enamel-muted"
+                                aria-hidden="true"
+                              />
+                            </>
+                          )}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={
+                            collapsed ? (status ? `${name}, ${status.label}` : name) : undefined
+                          }
+                          aria-current={isActive ? 'page' : undefined}
+                          onClick={() => onNavigate({ view: 'app', appKey: app.key, path: '/' })}
+                          className={cn(ITEM, itemShape(collapsed), itemState(isActive))}
+                        >
+                          <AppIcon app={app} size="sm" />
+                          {collapsed ? null : (
+                            <span className="min-w-0 flex-1 truncate">{name}</span>
+                          )}
+                          {status && collapsed ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-warm text-[#3a1030]"
+                            >
+                              <status.Icon className="h-2.5 w-2.5" />
+                            </span>
+                          ) : null}
+                          {status && !collapsed ? (
+                            <span
+                              className={cn(
+                                'inline-flex shrink-0 items-center gap-1 text-sm font-normal',
+                                !isActive && 'text-primary-warm',
+                              )}
+                            >
+                              <status.Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                              {status.label}
+                            </span>
+                          ) : null}
+                        </button>
+                      )}
                     </Tooltip>
                   </li>
                 );

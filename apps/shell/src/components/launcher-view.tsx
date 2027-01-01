@@ -1,10 +1,11 @@
 import type { AppInfo, AppKey } from '@sandook/core';
 import { Button, cn } from '@sandook/ui';
-import { FileUp, Pin, Plus, RefreshCw, Search } from 'lucide-react';
+import { ExternalLink, FileUp, Pin, Plus, RefreshCw, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { greeting } from '../personal';
 import { shelve } from '../shelves';
 import type { ShellRoute } from '../types';
+import { NEW_TAB, type Tile } from '../websites';
 import { AppLabel, SandookMark } from './brand-mark';
 
 const GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] sm:gap-4';
@@ -32,6 +33,15 @@ function StatusLine({ state }: { state: AppInfo['state'] }) {
   }
 }
 
+function OpensInNewTab() {
+  return (
+    <>
+      <ExternalLink className="ml-1.5 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </>
+  );
+}
+
 function AppCard({
   app,
   pinned,
@@ -40,7 +50,7 @@ function AppCard({
   onOpen,
   onTogglePin,
 }: {
-  app: AppInfo;
+  app: Tile;
   pinned: boolean;
   /** A row instead of a poster, for shelves of many. */
   compact: boolean;
@@ -50,22 +60,17 @@ function AppCard({
 }) {
   const { name, description } = app.manifest;
   const pinLabel = pinned ? `Unpin ${name}` : `Pin ${name}`;
-  return (
-    <li
-      style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
-      className="group relative animate-[sandook-pop-in_340ms_cubic-bezier(0.22,1,0.36,1)_both]"
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        className={cn(
-          'flex h-full w-full cursor-pointer overflow-hidden rounded-lg border border-border bg-card text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[var(--sandook-shadow-md)] active:translate-y-0',
-          !compact && 'flex-col',
-          (app.state.status === 'failed' || app.state.status === 'unsupported') &&
-            '[&>span:first-child]:grayscale',
-        )}
-      >
+  const card = {
+    className: cn(
+      'flex h-full w-full cursor-pointer overflow-hidden rounded-lg border border-border bg-card text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[var(--sandook-shadow-md)] active:translate-y-0',
+      !compact && 'flex-col',
+      (app.state.status === 'failed' || app.state.status === 'unsupported') &&
+        '[&>span:first-child]:grayscale',
+    ),
+    children: (
+      <>
         <AppLabel
+          key={app.iconUrl}
           app={app}
           small={compact}
           className={
@@ -80,13 +85,26 @@ function AppCard({
         >
           <span className="text-lg font-semibold leading-snug text-foreground">{name}</span>
           {description ? (
-            <span className="line-clamp-2 text-[15px] leading-snug text-muted-foreground">
+            <span className="line-clamp-2 text-[15px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
               {description}
+              {app.url ? <OpensInNewTab /> : null}
             </span>
           ) : null}
           <StatusLine state={app.state} />
         </span>
-      </button>
+      </>
+    ),
+  };
+  return (
+    <li
+      style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
+      className="group relative animate-[sandook-pop-in_340ms_cubic-bezier(0.22,1,0.36,1)_both]"
+    >
+      {app.url ? (
+        <a href={app.url} {...NEW_TAB} {...card} />
+      ) : (
+        <button type="button" onClick={onOpen} {...card} />
+      )}
       <button
         type="button"
         aria-label={pinLabel}
@@ -118,7 +136,7 @@ export function LauncherView({
   onOpenFiles,
   onTogglePin,
 }: {
-  apps: AppInfo[];
+  apps: Tile[];
   loading: boolean;
   error: string | undefined;
   hasData: boolean;
@@ -251,14 +269,22 @@ export function LauncherView({
           <h2 id="apps-heading" className="font-display text-2xl text-foreground">
             Apps
           </h2>
-          <Button
-            variant="ghost"
-            className="-mr-3"
-            onClick={() => onNavigate({ view: 'settings', tab: 'plugins' })}
-          >
-            <Plus aria-hidden="true" />
-            Add a plugin
-          </Button>
+          <div className="-mr-3 flex flex-wrap justify-end">
+            <Button
+              variant="ghost"
+              onClick={() => onNavigate({ view: 'settings', tab: 'websites' })}
+            >
+              <Plus aria-hidden="true" />
+              Add a website
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => onNavigate({ view: 'settings', tab: 'plugins' })}
+            >
+              <Plus aria-hidden="true" />
+              Add a plugin
+            </Button>
+          </div>
         </div>
         {shelves.map((shelf) => (
           <div key={shelf.id} className="flex flex-col gap-3">

@@ -1,4 +1,4 @@
-import type { AppInfo, AppKey } from '@sandook/core';
+import type { AppKey } from '@sandook/core';
 import { Button, cn } from '@sandook/ui';
 import { Menu, Search } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -6,6 +6,7 @@ import type { Paint } from '../personal';
 import { isApplePlatform } from '../format';
 import { readSidebarCollapsed, type SidebarController } from '../sidebar';
 import type { ShellRoute } from '../types';
+import type { Tile } from '../websites';
 import { SandookMark } from './brand-mark';
 import { SidebarNav } from './sidebar-nav';
 
@@ -40,7 +41,7 @@ export function ShellLayout({
   banner,
   children,
 }: {
-  apps: AppInfo[];
+  apps: Tile[];
   pinned: readonly AppKey[];
   paint: Paint;
   shortcutLabel: string;

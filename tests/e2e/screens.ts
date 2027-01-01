@@ -6,7 +6,7 @@ export const shown = (locator: Locator) => locator.waitFor();
 
 export async function goTo(
   page: Page,
-  name: 'Appearance' | 'Sync' | 'Storage' | 'Backup' | 'Plugins',
+  name: 'Appearance' | 'Sync' | 'Storage' | 'Backup' | 'Websites' | 'Plugins',
 ) {
   await page
     .getByRole('navigation', { name: 'Primary' })

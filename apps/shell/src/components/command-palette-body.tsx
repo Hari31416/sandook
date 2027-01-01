@@ -1,14 +1,15 @@
-import type { ActionChoice, AppInfo, Core } from '@sandook/core';
+import type { ActionChoice, Core } from '@sandook/core';
 import type { Hit } from '@sandook/sdk';
 import { CornerDownLeft, FileUp, Search, Settings } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../format';
 import type { DroppedFileSet, ShellRoute } from '../types';
+import { openWebsite, type Tile } from '../websites';
 import { AppIcon } from './brand-mark';
 
 type PaletteItem =
   | { id: string; group: 'Actions for file'; label: string; meta: string; run: () => void }
-  | { id: string; group: 'Apps'; label: string; meta: string; app: AppInfo; run: () => void }
+  | { id: string; group: 'Apps'; label: string; meta: string; app: Tile; run: () => void }
   | {
       id: string;
       group: 'Search results';
@@ -30,7 +31,7 @@ export function CommandPaletteBody({
   onRunDroppedAction,
 }: {
   core: Core;
-  apps: AppInfo[];
+  apps: Tile[];
   dropped: DroppedFileSet | undefined;
   initialQuery?: string | undefined;
   onTakePendingQuery?: (() => string) | undefined;
@@ -148,7 +149,8 @@ export function CommandPaletteBody({
         app,
         run: () => {
           onClose();
-          onNavigate({ view: 'app', appKey: app.key, path: '/' });
+          if (app.url) openWebsite(app.url);
+          else onNavigate({ view: 'app', appKey: app.key, path: '/' });
         },
       });
     }
@@ -186,6 +188,12 @@ export function CommandPaletteBody({
         label: 'Settings: Backup',
         meta: 'Settings',
         route: { view: 'settings', tab: 'backup' },
+      },
+      {
+        id: 'cmd:websites',
+        label: 'Settings: Websites',
+        meta: 'Settings',
+        route: { view: 'settings', tab: 'websites' },
       },
       {
         id: 'cmd:plugins',

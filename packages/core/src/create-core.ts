@@ -7,7 +7,7 @@ import { createRegistry } from './app/registry.js';
 import { createTopics } from './app/topics.js';
 import { createBackup } from './backup/backup.js';
 import type { Kdf } from './backup/format.js';
-import { CORE_APP, DEVICES } from './core-data.js';
+import { CORE_APP, DEVICES, WEBSITES } from './core-data.js';
 import type { AppInfo, Core, CoreOptions, CreateCore } from './core.js';
 import { contentStore, opfsRoot } from './files/content.js';
 import { createFiles, fileLocks } from './files/files.js';
@@ -22,6 +22,7 @@ import { createRecordStore } from './store.js';
 import { guessDeviceName } from './sync/device-name.js';
 import { createSyncManager } from './sync/manager.js';
 import { createSyncFiles } from './sync/sync-files.js';
+import { createWebsites } from './websites.js';
 
 /** What the browser provides, so tests can provide it instead. */
 export interface Environment {
@@ -157,6 +158,7 @@ export async function composeCore(
   const unsubscribe = store.subscribe(({ app, collection }) => {
     // A new name shows in the list of held records.
     if (app === CORE_APP && collection === DEVICES) topics.emit('sync', 'records');
+    else if (app === CORE_APP && collection === WEBSITES) topics.emit('websites');
     else topics.emit(app === CORE_APP ? 'files' : 'records', 'storage');
   });
   // Not awaited: another tab's export can hold it back.
@@ -218,11 +220,12 @@ export async function composeCore(
           // Also after a failure, which may have restored part of it.
           topics.tellOtherTabs();
           await reload({ retryFailed: true });
-          topics.emit('records', 'files');
+          topics.emit('records', 'files', 'websites');
         }
       },
     },
     sync: { ...manager.core, exportFile },
+    websites: createWebsites(store.coreRecords, () => crypto.randomUUID()),
     conflicts: () => store.conflicts(),
     held: () => store.held(),
     search: (text, options) => store.search(text, options),

@@ -8,6 +8,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   'sync',
   'storage',
   'backup',
+  'websites',
   'plugins',
 ];
 

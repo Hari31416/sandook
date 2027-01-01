@@ -286,7 +286,7 @@ Two ways to sync share the merge code:
 | Records, deletion markers and held records | Collections with `sync: false` |
 | The file list and each app's access | Installed plugins and their code |
 | Content of files that some app can reach | Models, API keys, settings, links |
-| Device names | Search entries and indexes, which are rebuilt |
+| Device names, [websites](#websites) | Search entries and indexes, which are rebuilt |
 
 - Records of an app that is not installed are stored and passed on. The shell lists the app and offers to install it.
 - The sender leaves out `sync: false` collections, and the receiver drops them if they come anyway. A device that never had the app cannot know which these are. It can pass one on if it got it from a backup, and the receiver then drops it.
@@ -298,6 +298,38 @@ Two ways to sync share the merge code:
 ### Device names
 
 Core keeps a collection `devices` under `@core`: the device ID as the record ID, `{ name }` as the data, merged with `latest`. It syncs like any other, so a device can name one it is not linked to, such as the one whose clock is off. The first name is a guess, such as "Chrome on macOS", and the user can change it.
+
+### Websites
+
+A tool that already runs at its own address needs no plugin to be in the trunk. The user adds its address, and the shell shows it beside the apps, in the same categories, and opens it in a new tab.
+
+A website is not an app. It has no manifest, records, files, actions or permissions, and it never learns that Sandook lists it: the shell opens it with `noopener noreferrer` and never contacts it, not even for an icon.
+
+Core keeps them in a collection `websites` under `@core`, merged with `latest`, so backup and sync carry them. A device with an older version refuses the collection until it is updated.
+
+```ts
+interface Website {
+  id: string
+  name: string               // 1 to 60 characters
+  url: string                // http or https
+  category?: Category
+  icon?: string              // a PNG or SVG data URL, at most 64 KB
+}
+
+interface Core {
+  // ...
+  websites: {
+    list(): Promise<Website[]>                                       // by name
+    save(site: Omit<Website, 'id'> & { id?: string }): Promise<string>  // without `id`, a new one
+    remove(id: string): Promise<void>                                // on every synced device
+  }
+}
+```
+
+- `save` rejects with `invalid` and a message for the user. `list` checks each record the same way and leaves out a bad one, because it may come from another device. It drops a category this version does not know.
+- `CoreTopic` gets `'websites'`.
+- `/settings/websites#name=...&url=...&category=...&icon=...` opens the form filled in. Nothing is saved until the user says so. The values come after "#", which browsers do not send to the server.
+- The shell shrinks a chosen picture to a PNG of 128 by 128.
 
 ### Links
 

@@ -1,6 +1,7 @@
-import type { ActionChoice, AppInfo, Core } from '@sandook/core';
+import type { ActionChoice, Core } from '@sandook/core';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@sandook/ui';
 import type { DroppedFileSet, ShellRoute } from '../types';
+import type { Tile } from '../websites';
 import { CommandPaletteBody } from './command-palette-body';
 
 export function CommandPalette({
@@ -16,7 +17,7 @@ export function CommandPalette({
 }: {
   open: boolean;
   core: Core;
-  apps: AppInfo[];
+  apps: Tile[];
   dropped: DroppedFileSet | undefined;
   initialQuery?: string | undefined;
   onTakePendingQuery?: (() => string) | undefined;

@@ -741,6 +741,72 @@ describe('Sandook shell', () => {
     ]);
   });
 
+  it('adds a website from a setup address only once the user saves it, then edits and removes it', async () => {
+    const user = userEvent.setup();
+    const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"/>')}`;
+    const values = new URLSearchParams({
+      name: 'Atlas',
+      url: 'https://atlas.example.com/maps',
+      category: 'media',
+      icon,
+    });
+    const ctx = setupShell(`/settings/websites#${values}`);
+    cleanups.push(ctx.cleanupShell);
+
+    expect(await screen.findByLabelText('Name')).toHaveValue('Atlas');
+    expect(screen.getByLabelText('Category')).toHaveValue('media');
+    expect(window.location.hash).toBe('');
+    expect(await ctx.core.websites.list()).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Add website' }));
+    const nav = screen.getByRole('navigation', { name: 'Primary' });
+    const shelf = await within(nav).findByRole('list', { name: 'Pictures and sound' });
+    const link = within(shelf).getByRole('link', { name: 'Atlas (opens in a new tab)' });
+    expect(link).toHaveAttribute('href', 'https://atlas.example.com/maps');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link.querySelector('img')).toHaveAttribute('src', icon);
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Atlas' }));
+    await user.clear(screen.getByLabelText('Name'));
+    await user.type(screen.getByLabelText('Name'), 'Maps');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Maps' }));
+    expect(await ctx.core.websites.list()).toMatchObject([
+      { name: 'Maps', category: 'media', icon },
+    ]);
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }),
+    );
+    await waitFor(() => expect(within(nav).queryByRole('link')).not.toBeInTheDocument());
+  });
+
+  it('opens a website in a new tab from the home screen and the palette, and pins it', async () => {
+    const user = userEvent.setup();
+    const ctx = setupShell('/');
+    cleanups.push(ctx.cleanupShell);
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    await act(() => ctx.core.websites.save({ name: 'Atlas', url: 'https://atlas.example.com' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Pin Atlas' }));
+    const main = screen.getByRole('main');
+    const [first] = within(main).getAllByRole('listitem');
+    expect(first).toHaveTextContent('atlas.example.com');
+    expect(first?.querySelector('a')).toHaveAttribute('rel', 'noopener noreferrer');
+
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(await screen.findByRole('combobox'), 'atlas');
+    await user.keyboard('{Enter}');
+    expect(open).toHaveBeenCalledWith(
+      'https://atlas.example.com/',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    expect(window.location.pathname).toBe('/');
+    open.mockRestore();
+  });
+
   it('offers actions for a file opened from the home screen', async () => {
     const user = userEvent.setup();
     const ctx = setupShell('/');

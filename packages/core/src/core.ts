@@ -1,5 +1,6 @@
 // What the shell codes against. Failed calls reject with SdkError.
 import type {
+  Category,
   ActionResult,
   ActionSpec,
   FileInfo,
@@ -165,6 +166,15 @@ export interface Core {
      */
     exportFile(passphrase: string, options: { content: boolean }): Promise<Blob>;
   };
+  /** Addresses shown beside the apps. They get no data and are never contacted. */
+  websites: {
+    /** By name. */
+    list(): Promise<Website[]>;
+    /** Without `id`, adds one. Rejects with `invalid` and a message for the user. */
+    save(site: WebsiteInput): Promise<string>;
+    /** On the devices this one syncs with too. */
+    remove(id: string): Promise<void>;
+  };
   conflicts(): Promise<Conflict[]>;
   held(): Promise<HeldRecord[]>;
   /** Across all apps. */
@@ -203,7 +213,19 @@ export interface SyncStatus {
   files: FileStatus;
 }
 
-export type CoreTopic = 'apps' | 'files' | 'storage' | 'records' | 'sync';
+export type CoreTopic = 'apps' | 'files' | 'storage' | 'records' | 'sync' | 'websites';
+
+export interface Website {
+  id: string;
+  name: string;
+  /** `http` or `https`. */
+  url: string;
+  category?: Category;
+  /** A PNG or SVG data URL. */
+  icon?: string;
+}
+
+export type WebsiteInput = Omit<Website, 'id'> & { id?: string };
 
 export interface AppInfo {
   key: AppKey;

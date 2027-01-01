@@ -7,6 +7,8 @@ export const CORE_APP = '@core';
 export const FILES = 'files';
 /** The name of each device, by its ID. */
 export const DEVICES = 'devices';
+/** Addresses the user keeps beside the apps. */
+export const WEBSITES = 'websites';
 
 export const isCoreKey = (app: string): boolean => app.startsWith('@');
 
@@ -40,7 +42,23 @@ const devices: Collection = {
   },
 };
 
+const websites: Collection = {
+  version: 1,
+  merge: 'latest',
+  // `websites.ts` checks the values, also on the way out.
+  schema: {
+    type: 'object',
+    required: ['name', 'url'],
+    properties: {
+      name: { type: 'string' },
+      url: { type: 'string' },
+      category: { type: 'string' },
+      icon: { type: 'string' },
+    },
+  },
+};
+
 export const coreRegistration: Registration = {
   name: 'Files',
-  collections: { [FILES]: files, [DEVICES]: devices },
+  collections: { [FILES]: files, [DEVICES]: devices, [WEBSITES]: websites },
 };

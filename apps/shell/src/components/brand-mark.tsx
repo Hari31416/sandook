@@ -1,4 +1,4 @@
-import type { AppInfo } from '@sandook/core';
+import type { Manifest } from '@sandook/sdk';
 import { cn } from '@sandook/ui';
 import { Package } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
@@ -117,7 +117,10 @@ function appGlyph(name: string): string | undefined {
   return /[\p{L}\p{N}]/u.test(first) ? first.toUpperCase() : undefined;
 }
 
-type IconApp = Pick<AppInfo, 'iconUrl' | 'manifest'>;
+interface IconApp {
+  iconUrl?: string;
+  manifest: Pick<Manifest, 'id' | 'name'>;
+}
 
 /** The trunk: marigold with a pink band. It has to read on every paint. */
 export function SandookMark({ className }: { className?: string }) {
@@ -137,7 +140,7 @@ export function SandookMark({ className }: { className?: string }) {
   );
 }
 
-/** A plugin's own icon as an `<img>`, or else the first letter of the app's name on its label. */
+/** An app's or website's own icon as an `<img>`, or else the first letter of its name on its label. */
 export function AppIcon({
   app,
   size = 'sm',

@@ -1,10 +1,11 @@
-import type { AppInfo, AppKey } from '@sandook/core';
+import type { AppKey } from '@sandook/core';
 import type { Category } from '@sandook/sdk';
+import type { Tile } from './websites';
 
 /** On the home screen. Below this many apps, shelves would mostly hold one app each. */
 const SHELVES_FROM = 8;
 
-const CATEGORY_LABELS: Record<Category, string> = {
+export const CATEGORY_LABELS: Record<Category, string> = {
   writing: 'Writing',
   tracking: 'Tracking',
   documents: 'Documents',
@@ -21,12 +22,12 @@ export interface Shelf {
   label: string | undefined;
   /** One of many shelves, so its apps are shown small. */
   compact: boolean;
-  apps: AppInfo[];
+  apps: Tile[];
 }
 
 /** Pinned apps first, then the rest: together below `from` apps, otherwise by category. */
 export function shelve(
-  apps: readonly AppInfo[],
+  apps: readonly Tile[],
   pinned: readonly AppKey[],
   from = SHELVES_FROM,
 ): Shelf[] {

@@ -278,6 +278,40 @@ describe.each(cores)('%s', (_name, make) => {
     expect(await keys()).not.toContain(PLUGIN);
   });
 
+  it('keeps websites by name, and refuses what is not one', async () => {
+    const { core } = await open();
+    const topics = new Set<CoreTopic>();
+    core.watch((topic) => topics.add(topic));
+    const icon = 'data:image/png;base64,AA==';
+    const id = await core.websites.save({ name: ' Zoo ', url: 'https://zoo.example.com', icon });
+    await core.websites.save({ name: 'Atlas', url: 'http://localhost:8080/a', category: 'media' });
+    expect(topics).toEqual(new Set(['websites']));
+    expect(await core.websites.list()).toMatchObject([
+      { name: 'Atlas', url: 'http://localhost:8080/a', category: 'media' },
+      { id, name: 'Zoo', url: 'https://zoo.example.com/', icon },
+    ]);
+
+    await core.websites.save({ id, name: 'Aquarium', url: 'https://zoo.example.com' });
+    expect((await core.websites.list())[0]).toEqual({
+      id,
+      name: 'Aquarium',
+      url: 'https://zoo.example.com/',
+    });
+    await core.websites.remove(id);
+    expect(await core.websites.list()).toHaveLength(1);
+
+    const good = { name: 'Site', url: 'https://example.com' };
+    for (const bad of [
+      { name: ' ' },
+      { url: 'javascript:alert(1)' },
+      { url: 'example.com' },
+      { icon: 'https://example.com/icon.png' },
+      { icon: `data:image/png;base64,${'A'.repeat(70_000)}` },
+    ]) {
+      await expect(core.websites.save({ ...good, ...bad })).rejects.toMatchObject(code('invalid'));
+    }
+  });
+
   it('does not restore with the wrong passphrase', async () => {
     const { core } = await open();
     const file = await core.backup.export(FAKE_PASSPHRASE);

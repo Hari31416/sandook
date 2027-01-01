@@ -8,6 +8,7 @@ import { fakePlugins } from './fake-plugins.js';
 import { fakeSdk, type FakeStore } from './fake-sdk.js';
 import { fakeStorage } from './fake-storage.js';
 import { fakeSync } from './fake-sync.js';
+import { fakeWebsites } from './fake-websites.js';
 import { manyApps, sampleData } from './samples.js';
 
 export interface FakeCore extends Core {
@@ -117,7 +118,7 @@ export function createFakeCore(
         waiting.forEach((resolve) => resolve());
         waiting = [];
       }
-      changed('apps', 'files', 'storage', 'records', 'sync');
+      changed('apps', 'files', 'storage', 'records', 'sync', 'websites');
     },
     apps: {
       list: async () => {
@@ -194,6 +195,7 @@ export function createFakeCore(
     storage: fakeStorage(context),
     backup,
     sync: { ...fakeSync(context), exportFile },
+    websites: fakeWebsites(context),
     conflicts: async () => {
       await gate();
       return state.conflicts && !state.empty ? structuredClone(sample.conflicts) : [];

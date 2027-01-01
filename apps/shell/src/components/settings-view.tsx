@@ -1,4 +1,4 @@
-import type { AppInfo, Core } from '@sandook/core';
+import type { AppInfo, Core, Website } from '@sandook/core';
 import { cn, Input, Label, Tabs, TabsContent, TabsList, TabsTrigger } from '@sandook/ui';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { BackupTab } from './backup-tab';
 import { PluginsTab } from './plugins-tab';
 import { StorageTab } from './storage-tab';
 import { SyncTab } from './sync-tab';
+import { WebsitesTab } from './websites-tab';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', icon: Sun },
@@ -107,6 +108,7 @@ function AppearanceTab({
 export function SettingsView({
   core,
   apps,
+  websites,
   tab,
   themePreference,
   personal,
@@ -117,6 +119,7 @@ export function SettingsView({
 }: {
   core: Core;
   apps: AppInfo[];
+  websites: Website[];
   tab: SettingsTab;
   themePreference: ThemePreference;
   personal: Personal;
@@ -146,6 +149,7 @@ export function SettingsView({
           <TabsTrigger value="sync">Sync</TabsTrigger>
           <TabsTrigger value="storage">Storage</TabsTrigger>
           <TabsTrigger value="backup">Backup</TabsTrigger>
+          <TabsTrigger value="websites">Websites</TabsTrigger>
           <TabsTrigger value="plugins">Plugins</TabsTrigger>
         </TabsList>
 
@@ -175,6 +179,10 @@ export function SettingsView({
 
         <TabsContent value="backup">
           <BackupTab core={core} onDataChanged={onDataChanged} />
+        </TabsContent>
+
+        <TabsContent value="websites">
+          <WebsitesTab core={core} websites={websites} />
         </TabsContent>
 
         <TabsContent value="plugins">

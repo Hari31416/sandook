@@ -3,6 +3,7 @@ import { openTab, text } from './files-helpers.js';
 import type { Collection } from '@sandook/sdk';
 import { describe, expect, it } from 'vitest';
 import { durablePluginStore } from '../src/plugin-store.js';
+import { createWebsites } from '../src/websites.js';
 import { MOVED, PLUGIN } from './core-helpers.js';
 import { APP, collection, data, defaults, registration } from './helpers.js';
 
@@ -51,6 +52,18 @@ describe('a sync file', () => {
     const preview = await carry(a, b);
     expect(preview.files.bytes).toBe(0);
     expect((await b.store.exportStates(APP)).map((each) => each.collection)).toEqual(['plain']);
+  });
+
+  it('brings websites, and leaves out a bad address', async () => {
+    const a = await openTab();
+    const b = await openTab();
+    const websites = ({ store }: Tab) =>
+      createWebsites(store.coreRecords, () => crypto.randomUUID());
+    await websites(a).save({ name: 'Atlas', url: 'https://atlas.example.com' });
+    await a.store.coreRecords.put('websites', 'bad', { name: 'Bad', url: 'javascript:alert(1)' });
+    await carry(a, b);
+    expect(await websites(b).list()).toEqual(await websites(a).list());
+    expect(await websites(b).list()).toMatchObject([{ name: 'Atlas' }]);
   });
 
   it('without content lists files that are not here yet', async () => {

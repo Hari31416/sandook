@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isObject, schemaProblems } from './schema-subset.js';
-import type { Manifest } from './types.js';
+import type { Category, Manifest } from './types.js';
 
 const MAX_BYTES = 64 * 1024;
 
@@ -16,6 +16,9 @@ const categories = [
   'games',
   'learning',
 ] as const;
+
+export const isCategory = (value: unknown): value is Category =>
+  (categories as readonly unknown[]).includes(value);
 
 const text = (max: number) => z.string().min(1).max(max);
 const matching = (pattern: RegExp, message: string) => z.string().regex(pattern, message);

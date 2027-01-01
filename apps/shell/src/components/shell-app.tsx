@@ -6,12 +6,14 @@ import type {
   CoreTopic,
   HeldRecord,
   Persistence,
+  Website,
 } from '@sandook/core';
 import { SdkError } from '@sandook/sdk';
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -23,6 +25,7 @@ import type { ShellHooksController } from '../shell-hooks';
 import type { SidebarController } from '../sidebar';
 import type { ThemeController } from '../theme';
 import type { DroppedFileSet, ShellRoute, ThemePreference } from '../types';
+import { websiteTile, type Tile } from '../websites';
 import { AppHost } from './app-host';
 import { DropOverlay } from './drop-overlay';
 import { HooksDialogs } from './hooks-dialogs';
@@ -74,6 +77,8 @@ export function ShellApp({
   const shortcutLabel = isApplePlatform() ? '⌘K' : 'Ctrl K';
 
   const [apps, setApps] = useState<AppInfo[]>([]);
+  const [websites, setWebsites] = useState<Website[]>([]);
+  const tiles = useMemo<Tile[]>(() => [...apps, ...websites.map(websiteTile)], [apps, websites]);
   const [appsLoading, setAppsLoading] = useState(true);
   const [appsError, setAppsError] = useState<string | undefined>(undefined);
 
@@ -193,6 +198,10 @@ export function ShellApp({
     return nextApps;
   }, [core]);
 
+  const loadWebsites = useCallback(async () => {
+    setWebsites(await core.websites.list());
+  }, [core]);
+
   const loadPersistence = useCallback(async () => {
     const nextPersistence = await core.storage.persistence();
     setPersistence(nextPersistence);
@@ -208,6 +217,7 @@ export function ShellApp({
         loadApps(),
         loadAttention(),
         loadPersistence(),
+        loadWebsites(),
       ]);
       if (nextPersistence === 'not-persisted' || nextApps.length === 0) {
         await checkHasData();
@@ -221,7 +231,7 @@ export function ShellApp({
     } finally {
       setAppsLoading(false);
     }
-  }, [checkHasData, loadApps, loadAttention, loadPersistence]);
+  }, [checkHasData, loadApps, loadAttention, loadPersistence, loadWebsites]);
 
   const flushTopics = useCallback(async () => {
     const topics = dirtyTopics.current;
@@ -235,6 +245,7 @@ export function ShellApp({
       tasks.push(appsPromise);
     }
     if (topics.has('apps') || topics.has('records')) tasks.push(loadAttention());
+    if (topics.has('websites')) tasks.push(loadWebsites());
     if (topics.has('storage')) tasks.push(loadPersistence());
     if (
       (topics.has('records') || topics.has('files') || topics.has('storage')) &&
@@ -256,7 +267,7 @@ export function ShellApp({
         setAppsError(errorMessage(err, 'Could not load Sandook data.'));
       }
     }
-  }, [checkHasData, loadApps, loadAttention, loadPersistence]);
+  }, [checkHasData, loadApps, loadAttention, loadPersistence, loadWebsites]);
 
   const scheduleTopic = useCallback(
     (topic: CoreTopic) => {
@@ -464,7 +475,10 @@ export function ShellApp({
   };
 
   const showPersistenceBanner =
-    hasData && persistence === 'not-persisted' && !persistDismissed && !appsError;
+    (hasData || websites.length > 0) &&
+    persistence === 'not-persisted' &&
+    !persistDismissed &&
+    !appsError;
 
   const navigate = useCallback((next: ShellRoute) => router.navigate(next), [router]);
 
@@ -474,7 +488,7 @@ export function ShellApp({
   return (
     <>
       <ShellLayout
-        apps={apps}
+        apps={tiles}
         pinned={personal.pinned}
         paint={personal.paint}
         shortcutLabel={shortcutLabel}
@@ -501,10 +515,10 @@ export function ShellApp({
       >
         {route.view === 'launcher' ? (
           <LauncherView
-            apps={apps}
+            apps={tiles}
             loading={appsLoading}
             error={appsError}
-            hasData={hasData}
+            hasData={hasData || websites.length > 0}
             name={personal.name}
             pinned={personal.pinned}
             shortcutLabel={shortcutLabel}
@@ -529,6 +543,7 @@ export function ShellApp({
             <SettingsView
               core={core}
               apps={apps}
+              websites={websites}
               tab={route.tab}
               themePreference={themePref}
               personal={personal}
@@ -584,7 +599,7 @@ export function ShellApp({
           <CommandPalette
             open={paletteOpen}
             core={core}
-            apps={apps}
+            apps={tiles}
             dropped={dropped}
             initialQuery={pendingQuery}
             onTakePendingQuery={takePendingQuery}
