@@ -1,6 +1,12 @@
 // First, so that IndexedDB exists before Dexie looks for it.
 import { openStore } from './helpers.js';
-import { createHub, type Hub, type Message, type SessionStatus } from '@sandook/sync';
+import {
+  createHub,
+  type FileStore,
+  type Hub,
+  type Message,
+  type SessionStatus,
+} from '@sandook/sync';
 import { memoryChannels } from '@sandook/sync/testing';
 import { afterEach, vi } from 'vitest';
 import type { RecordStore } from '../src/store.js';
@@ -16,12 +22,28 @@ export interface Peer {
 const open: Hub[] = [];
 afterEach(() => open.splice(0).forEach((hub) => hub.close()));
 
-export async function peer(name: string, store?: RecordStore): Promise<Peer> {
+/** For tests without files. */
+export const noFiles: FileStore = {
+  wanted: async () => [],
+  open: async () => undefined,
+  write: async () => {},
+  finish: async () => false,
+  interrupt: async () => {},
+  saved: async () => 0,
+  discard: async () => {},
+};
+
+export async function peer(
+  name: string,
+  store?: RecordStore,
+  files: FileStore = noFiles,
+): Promise<Peer> {
   const own = store ?? (await openStore());
   const device = await own.deviceId();
   const links = new Map<string, SessionStatus>();
   const hub = createHub({
     store: own.sync,
+    files,
     hello: async () => ({ device, name, apps: {} }),
     onStatus: (link, status) => void links.set(link, status),
   });
@@ -30,12 +52,20 @@ export async function peer(name: string, store?: RecordStore): Promise<Peer> {
 }
 
 /** One link between two devices, and what has crossed it. */
-export function wire(a: Peer, b: Peer, deliver?: (fn: () => void) => void) {
+export function wire(
+  a: Peer,
+  b: Peer,
+  deliver?: (fn: () => void) => void,
+  onSend?: (message: Message) => void,
+) {
   const link = [a.name, b.name].sort().join('-');
   const log: Message[] = [];
   const [left, right] = memoryChannels({
     ...(deliver && { deliver }),
-    onSend: (message) => void log.push(message),
+    onSend: (message) => {
+      log.push(message);
+      onSend?.(message);
+    },
   });
   a.hub.connect(link, left);
   b.hub.connect(link, right);

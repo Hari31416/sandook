@@ -11,6 +11,7 @@ import type { FieldsState, State } from '../merge/state.js';
 import type { RecordStore } from '../store.js';
 import { chunksOf, type ContentStore } from './content.js';
 import { cleanMime, cleanName } from './names.js';
+import type { PartialStore } from './partial.js';
 import { ACCESS, allFiles, fileInfo, oneFile, stateRecord, type FileRecord } from './records.js';
 
 const MAX_PLUGIN_FILE = 200 * 1024 * 1024;
@@ -40,6 +41,7 @@ export function fileLocks(locks: LockManager, prefix: string): FileLocks {
 export interface FilesOptions {
   store: RecordStore;
   content: ContentStore;
+  partial?: PartialStore;
   locks: FileLocks;
   shell: Pick<ShellHooks, 'pickFiles' | 'saveFile'>;
   now?: () => number;
@@ -67,6 +69,7 @@ export interface FilesModule {
 export function createFiles({
   store,
   content,
+  partial,
   locks,
   shell,
   now = Date.now,
@@ -156,6 +159,9 @@ export function createFiles({
         // Held states and other versions refer to content too.
         const states = await store.exportStates(CORE_APP);
         const used = new Set(states.map((state) => stateRecord(state)?.hash));
+        for (const hash of (await partial?.list()) ?? []) {
+          if (!used.has(hash)) await partial?.discard(hash);
+        }
         const garbage = (await content.list()).filter(({ hash }) => !used.has(hash));
         if (garbage.length === 0) return;
         // Or a power cut could bring back records whose content is gone.

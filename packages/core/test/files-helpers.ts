@@ -2,6 +2,8 @@ import { createBackup, type BackupOptions } from '../src/backup/backup.js';
 import type { PluginBackup } from '../src/backup/plugins.js';
 import { contentStore } from '../src/files/content.js';
 import { createFiles, fileLocks } from '../src/files/files.js';
+import { partialStore } from '../src/files/partial.js';
+import { createSyncFiles } from '../src/sync/sync-files.js';
 import type { PickedFile } from '../src/core.js';
 import { memoryPluginStore } from '../src/plugins/store.js';
 import { openStore, type Time, NOW } from './helpers.js';
@@ -57,6 +59,9 @@ export class Directory {
   }
 }
 
+/** Two pieces, where the real one is 64. */
+export const SEGMENT = 512 * 1024;
+
 export const KDF = { iterations: 1000, minimum: 1000 };
 
 export interface Device {
@@ -90,7 +95,11 @@ export async function openTab(on = device(), options: Partial<BackupOptions> = {
     pickFiles: async () => on.picks,
     saveFile: async (file: { name: string; data: Blob }) => void on.saved.push(file),
   };
-  const files = createFiles({ store, content, locks, shell, now: () => on.time.now });
+  const partial = partialStore(
+    async () => on.disk as unknown as FileSystemDirectoryHandle,
+    SEGMENT,
+  );
+  const files = createFiles({ store, content, partial, locks, shell, now: () => on.time.now });
   const backup = createBackup({
     store,
     content,
@@ -101,7 +110,8 @@ export async function openTab(on = device(), options: Partial<BackupOptions> = {
     kdf: KDF,
     ...options,
   });
-  return { on, store, content, locks, files, backup };
+  const syncFiles = createSyncFiles({ store, content, partial, locks, onStored: () => {} });
+  return { on, store, content, partial, locks, files, backup, syncFiles };
 }
 
 export type Tab = Awaited<ReturnType<typeof openTab>>;

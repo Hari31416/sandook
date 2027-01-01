@@ -3,6 +3,8 @@ import type { CollectionDigest, SyncedState } from './store.js';
 
 export const PROTOCOL = 1;
 export const BUCKETS = 256;
+/** Bytes of file content in one message. */
+export const PIECE = 256 * 1024;
 
 /** The steps of a round after which a side says that it sent all. */
 export type Step = 'buckets' | 'records' | 'states';
@@ -32,6 +34,13 @@ export type Message =
   | { t: 'end'; round: number; step: Step }
   /** How many `states` messages have been stored so far. */
   | { t: 'applied'; count: number }
+  /** Asks for one piece. The answer is that piece, or `gone`. */
+  | { t: 'want'; hash: string; at: number }
+  /** With the bytes. */
+  | { t: 'piece'; hash: string; at: number }
+  | { t: 'gone'; hash: string }
+  /** This content arrived here, for a device that was told `gone`. */
+  | { t: 'have'; hash: string }
   | { t: 'bye'; reason: ByeReason };
 
 /** A live connection to one device. Messages arrive whole and in order. */
@@ -57,6 +66,7 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 const isCount = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 const isDigest = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
+const isHash = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 const isList = (value: unknown, max: number): value is unknown[] =>
   Array.isArray(value) && value.length <= max;
 
@@ -89,6 +99,10 @@ const checks: { [T in Message['t']]: (m: Fields) => boolean } = {
   states: (m) => isList(m.states, MAX_STATES),
   end: (m) => isCount(m.round) && ['buckets', 'records', 'states'].includes(m.step as string),
   applied: (m) => isCount(m.count),
+  want: (m) => isHash(m.hash) && isCount(m.at),
+  piece: (m) => isHash(m.hash) && isCount(m.at),
+  gone: (m) => isHash(m.hash),
+  have: (m) => isHash(m.hash),
   bye: (m) => m.reason === 'unlinked' || m.reason === 'protocol',
 };
 

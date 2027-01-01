@@ -1,5 +1,5 @@
 // "The exchange" in docs/contracts.md: packages/sync between real stores.
-import { peer, settled, wire, type Peer } from './sync-helpers.js';
+import { noFiles, peer, settled, wire, type Peer } from './sync-helpers.js';
 import type { Collection } from '@sandook/sdk';
 import { createHub } from '@sandook/sync';
 import { memoryChannels } from '@sandook/sync/testing';
@@ -271,6 +271,7 @@ describe('a link that cannot work', () => {
     const store = await openStore();
     await a.store.records(APP).put('plain', '1', data('x'));
     const full = createHub({
+      files: noFiles,
       store: {
         ...store.sync,
         apply: () => Promise.reject(Object.assign(new Error('full'), { code: 'quota' })),
@@ -292,6 +293,7 @@ describe('a link that cannot work', () => {
     const store = await openStore();
     const unlinked = vi.fn();
     const hub = createHub({
+      files: noFiles,
       store: store.sync,
       hello: async () => ({ device: await store.deviceId(), name: 'b', apps: {} }),
       onUnlinked: unlinked,

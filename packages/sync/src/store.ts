@@ -49,6 +49,31 @@ export interface SyncStore {
   subscribe(fn: (change: { app: string; collection: string; ids: string[] }) => void): () => void;
 }
 
+/** Content to get from another device. */
+export interface WantedFile {
+  hash: string;
+  size: number;
+  /** Bytes saved from an earlier attempt, from the start of the file. */
+  have: number;
+}
+
+/** File content by SHA-256. At most one file is being written. */
+export interface FileStore {
+  /** What records refer to and is not here. */
+  wanted(): Promise<WantedFile[]>;
+  /** Undefined if it is not here, or no record that syncs refers to it. */
+  open(hash: string): Promise<Blob | undefined>;
+  /** In order from `have`. */
+  write(hash: string, at: number, bytes: Uint8Array): Promise<void>;
+  /** Stores the complete file. False if it does not match its hash. */
+  finish(hash: string): Promise<boolean>;
+  /** Stops writing and keeps what can be continued. */
+  interrupt(hash: string): Promise<void>;
+  /** How much was kept. */
+  saved(hash: string): Promise<number>;
+  discard(hash: string): Promise<void>;
+}
+
 /** So that tests control time. */
 export interface Timers {
   /** Calling the result cancels it. */

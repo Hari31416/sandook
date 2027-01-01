@@ -17,7 +17,8 @@ import {
   type Hello,
   type Message,
 } from './messages.js';
-import type { Pair, RecordRef, SyncStore, Timers } from './store.js';
+import type { FileStore, Pair, RecordRef, SyncStore, Timers, WantedFile } from './store.js';
+import { createTransfer, type FetchResult } from './transfer.js';
 
 /** One `states` message: this many, or this much JSON. */
 const MAX_STATES = 500;
@@ -50,12 +51,15 @@ export interface SessionOptions {
   link: string;
   channel: Channel;
   store: SyncStore;
+  files: FileStore;
   timers: Timers;
   hello(): Promise<Omit<Hello, 't' | 'protocol'>>;
   onHello(hello: Hello): void;
   /** What arrived and changed something here. */
   onTouched(touched: RecordRef[]): void;
   onStatus(status: SessionStatus): void;
+  /** The other device has content it may have lacked before. */
+  onAvailable(hash: string): void;
   /** The other device removed the link. */
   onUnlinked(): void;
 }
@@ -65,6 +69,10 @@ export interface Session {
   push(refs: RecordRef[]): void;
   /** Compares everything again. */
   compare(): void;
+  /** Gets one file. One at a time. */
+  fetch(file: WantedFile, onProgress: (bytes: number) => void): Promise<FetchResult>;
+  /** Says that this content is here now. */
+  announce(hash: string): void;
   status(): SessionStatus;
   close(reason?: ByeReason): void;
 }
@@ -101,8 +109,8 @@ export function openSession(options: SessionOptions): Session {
 
   let inbox: Promise<void> = Promise.resolve();
   const ended = () => state === 'failed' || state === 'closed';
-  const send = async (message: Message) => {
-    if (!ended()) await channel.send(message);
+  const send = async (message: Message, bytes?: Uint8Array) => {
+    if (!ended()) await channel.send(message, bytes);
   };
 
   function status(): SessionStatus {
@@ -134,6 +142,7 @@ export function openSession(options: SessionOptions): Session {
     unconfirmed.length = 0;
     stopLive?.();
     room?.();
+    transfer.stop();
     offMessage();
     offClose();
     channel.close();
@@ -146,6 +155,8 @@ export function openSession(options: SessionOptions): Session {
     if (!quota) console.error(error);
     finish('failed', quota ? 'quota' : 'error');
   }
+
+  const transfer = createTransfer(options.files, send, fail);
 
   /** Sends states in order, never more ahead of the other side than the window. */
   async function pump(): Promise<void> {
@@ -233,7 +244,7 @@ export function openSession(options: SessionOptions): Session {
     }
   }
 
-  async function receive(message: Message): Promise<void> {
+  async function receive(message: Message, bytes?: Uint8Array): Promise<void> {
     if (message.t === 'hello') {
       if (greeted) throw new Error('a second hello');
       if (message.protocol !== PROTOCOL) {
@@ -250,6 +261,12 @@ export function openSession(options: SessionOptions): Session {
     if (!greeted) throw new Error('a message before the hello');
 
     switch (message.t) {
+      case 'want':
+      case 'piece':
+      case 'gone':
+        return transfer.receive(message, bytes);
+      case 'have':
+        return options.onAvailable(message.hash);
       case 'collections': {
         if (message.round < round) return;
         // Data only flows towards the side that asks, so a round needs both lists.
@@ -321,7 +338,7 @@ export function openSession(options: SessionOptions): Session {
     }
   }
 
-  const offMessage = channel.onMessage((input) => {
+  const offMessage = channel.onMessage((input, bytes) => {
     let message: Message | undefined;
     try {
       message = readMessage(input);
@@ -348,7 +365,7 @@ export function openSession(options: SessionOptions): Session {
     const next = message;
     inbox = inbox
       .then(async () => {
-        if (!ended()) await receive(next);
+        if (!ended()) await receive(next, bytes);
       })
       .then(report)
       .catch(fail);
@@ -381,6 +398,16 @@ export function openSession(options: SessionOptions): Session {
         })
         .catch(fail);
     },
+    async fetch(file, onProgress) {
+      if (ended() || !greeted) return 'closed';
+      try {
+        return await transfer.fetch(file, onProgress);
+      } catch (error) {
+        fail(error);
+        return 'closed';
+      }
+    },
+    announce: (hash) => void send({ t: 'have', hash }).catch(fail),
     status,
     close(why) {
       if (ended()) return;

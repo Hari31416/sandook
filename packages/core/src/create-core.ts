@@ -10,6 +10,7 @@ import { CORE_APP, DEVICES } from './core-data.js';
 import type { AppInfo, Core, CoreOptions, CreateCore } from './core.js';
 import { contentStore, opfsRoot } from './files/content.js';
 import { createFiles, fileLocks } from './files/files.js';
+import { partialStore } from './files/partial.js';
 import { durablePluginStore } from './plugin-store.js';
 import type { Fetch } from './plugins/download.js';
 import { FRAME_PATH } from './plugins/headers.js';
@@ -39,7 +40,8 @@ export async function composeCore(
   const store = await createRecordStore({ name });
   const content = contentStore(env.root, locks, name);
   const contentLocks = fileLocks(locks, name);
-  const files = createFiles({ store, content, locks: contentLocks, shell });
+  const partial = partialStore(env.root);
+  const files = createFiles({ store, content, partial, locks: contentLocks, shell });
   enforceQuota(store, files, shell);
   const pluginStore = durablePluginStore(store.db);
   const moves = createMoves({ plugins: pluginStore, store, files, locks, name });

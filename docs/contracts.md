@@ -353,9 +353,10 @@ type Message =
   | { t: 'states'; states: RecordState[] }
   | { t: 'end'; round: number; step: 'buckets' | 'records' | 'states' }   // that was all of them
   | { t: 'applied'; count: number }        // states messages stored so far
-  | { t: 'want'; hash: string; from: number }
-  | { t: 'piece'; hash: string; at: number; last: boolean }   // with bytes
+  | { t: 'want'; hash: string; at: number }    // one piece
+  | { t: 'piece'; hash: string; at: number }   // with bytes
   | { t: 'gone'; hash: string }
+  | { t: 'have'; hash: string }                // it arrived here since
   | { t: 'bye'; reason: 'unlinked' | 'protocol' }
 ```
 
@@ -398,7 +399,8 @@ Both sides send their copy of a record that differs. Merging gives the same resu
 Records arrive first, so an app can see a file with `here: false` before its content is here. The receiver then asks for what it lacks, smallest file first.
 
 - It asks only for content that some app can reach. Files waiting to be deleted are not copied.
-- `want` names a hash and where to start. The answer comes in pieces of 256 KB, with at most 8 on the way.
+- `want` asks for one piece of 256 KB, and gets one answer. The receiver asks for at most 8 ahead of what it has saved, and gets one file at a time.
+- A device that finishes a file tells the others with `have`, in case it said `gone` before.
 - The sender answers only for content that a synced file record refers to. It sends `gone` if it no longer has it, and the receiver tries the next linked device.
 - Received pieces are saved in closed segments of 16 MB, outside `tmp/`, which is cleared at startup. A break loses at most one segment, and another device can continue the file.
 - The whole file is checked against its SHA-256 before it joins the store. If it does not match, or runs past the size in its record, it is thrown away and asked for once more. After that the shell reports it.
@@ -463,9 +465,10 @@ interface SyncStatus {
   links: (LinkInfo & {
     state: 'offline' | 'connecting' | 'comparing' | 'sending' | 'up-to-date' | 'failed'
     reason?: 'relays' | 'blocked' | 'update-here' | 'update-there' | 'same-device' | 'quota' | 'error'
-    waiting: { records: number; files: number; bytes: number }
+    waiting: number        // records
     skipped: number
   })[]
+  files: { waiting: number; bytes: number; broken: number }   // content still to come
 }
 ```
 
