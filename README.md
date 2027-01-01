@@ -2,7 +2,7 @@
 
 A browser platform for small apps that share files, models and search. Data stays on the device.
 
-Early stage. See [docs/plan.md](docs/plan.md).
+Early stage. See [docs/plan.md](docs/plan.md). To make your own app for it, see [Writing a Sandook plugin](docs/plugin-guide.md).
 
 ## Setup
 

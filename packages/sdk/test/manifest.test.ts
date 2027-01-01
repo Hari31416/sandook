@@ -66,6 +66,12 @@ describe('parseManifest', () => {
     expect(result.ok && result.manifest).toEqual(example);
   });
 
+  it('accepts the manifest in the plugin guide', () => {
+    const guide = readFileSync(new URL('../../../docs/plugin-guide.md', import.meta.url), 'utf8');
+    const block = /^```json\n(\{.*?)^```/ms.exec(guide)?.[1] ?? '';
+    expect(problems(JSON.parse(block))).toBe('');
+  });
+
   it('accepts the base used by the cases below', () => {
     expect(problems(valid)).toBe('');
   });

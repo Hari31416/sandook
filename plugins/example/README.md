@@ -1,7 +1,7 @@
 # Habits, the example plugin
 
 A habit tracker that runs in Sandook's sandbox. It uses only the public SDK, so it is a starting
-point for your own plugin.
+point for your own plugin. [Writing a Sandook plugin](../../docs/plugin-guide.md) explains each step.
 
 | File                   | What is in it                                                            |
 | ---------------------- | ------------------------------------------------------------------------ |
