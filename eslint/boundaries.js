@@ -72,7 +72,7 @@ function refusal(file, specifier, lazy) {
 
   const registering =
     path.relative(root, file).split(path.sep).join('/') === appRegistry && target.group === 'apps';
-  if (registering && (lazy || specifier.endsWith('/manifest.json'))) return undefined;
+  if (registering && (lazy || /\/(manifest\.json|icon\.svg)$/.test(specifier))) return undefined;
   if (registering) return 'Load app code with import(), so opening the shell does not download it.';
 
   return `Apps and plugins may import only ${scope}sdk and ${scope}ui from the workspace (the shell also ${scope}core).`;

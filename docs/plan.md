@@ -63,6 +63,8 @@ The SDK itself is described in [contracts.md](contracts.md).
 
 **Internal apps** are packages in this repo. They are trusted and lazy-loaded.
 
+The first three are Notes, PDF tools and Image tools. The last two come from the older `utilities` project, with its PDF and picture code rewritten for the SDK. They keep no records: their list is the files they can reach. Vocab may follow. CineStream, Torrent Search, Game Recorder and TasteVault stay out.
+
 **External plugins** run in an iframe with `sandbox="allow-scripts"`. That gives them an opaque origin with no access to our storage. Every SDK call crosses a message channel, and the shell checks permissions there.
 
 - SDK calls are async and their arguments survive structured clone.

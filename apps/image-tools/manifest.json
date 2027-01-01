@@ -1,0 +1,21 @@
+{
+  "manifest": 1,
+  "id": "image-tools",
+  "name": "Image tools",
+  "version": "0.1.0",
+  "sdk": 1,
+  "description": "Resize, shrink and convert pictures.",
+  "category": "media",
+  "icon": "icon.svg",
+  "entry": {
+    "ui": "ui.js",
+    "logic": "logic.js"
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open in Image tools",
+      "accepts": ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/bmp"]
+    }
+  ]
+}

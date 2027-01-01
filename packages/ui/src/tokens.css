@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @source './components';
+@source './file-shelf';
 
 :root {
   color-scheme: light;

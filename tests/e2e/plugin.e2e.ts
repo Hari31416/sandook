@@ -130,7 +130,7 @@ describe('the example plugin', () => {
     });
     await check.click();
     const dialog = page.getByRole('dialog');
-    await shown(dialog.getByText('Version 0.1.0 to 0.2.0.'));
+    await shown(dialog.getByText('Version 0.1.1 to 0.2.0.'));
     const asked = dialog.getByRole('listitem');
     expect(await asked.count()).toBe(1);
     expect(await asked.textContent()).toContain('New');

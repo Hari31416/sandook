@@ -6,6 +6,7 @@
   "sdk": 1,
   "description": "Write in Markdown, with files attached.",
   "category": "writing",
+  "icon": "icon.svg",
   "entry": {
     "ui": "ui.js",
     "logic": "logic.js"

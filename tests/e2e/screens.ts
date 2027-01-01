@@ -130,12 +130,12 @@ export async function restore(page: Page, file: string, mode: 'Merge' | 'Replace
   await shown(page.getByText(/^(Backup|Sync file) (merged|restored)/));
 }
 
-/** The "Data by app" rows in the storage settings. */
+/** The "Data by app" rows in the storage settings, without the file tools, which have no records. */
 export async function storedData(page: Page): Promise<string[]> {
   await goTo(page, 'Storage');
   const section = page.getByRole('region', { name: 'Data by app' });
   await shown(section);
-  return (await section.getByRole('listitem').allTextContents()).map((text) =>
-    text.replace(/ \([\d.]+ \w+\).*|Clear data$/, ''),
-  );
+  return (await section.getByRole('listitem').allTextContents())
+    .map((text) => text.replace(/ \([\d.]+ \w+\).*|Clear data$/, ''))
+    .filter((text) => !/^(PDF|Image) tools/.test(text));
 }

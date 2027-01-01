@@ -45,6 +45,11 @@ const refused: [string, string, string][] = [
     'apps/shell/src/internal-apps.ts',
     `import '@sandook/notes';`,
   ],
+  [
+    'an app imports the icon of another',
+    'apps/notes/src/a.ts',
+    `import '@sandook/pdf-tools/icon.svg';`,
+  ],
   ['app code imports the fake core', 'apps/notes/src/a.ts', `import '@sandook/core/testing';`],
   [
     'a test folder inside src imports the fake core',

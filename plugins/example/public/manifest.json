@@ -2,10 +2,11 @@
   "manifest": 1,
   "id": "habits",
   "name": "Habits",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "sdk": 1,
   "description": "Daily habits, counted or yes/no, with streaks.",
   "category": "tracking",
+  "icon": "icon.svg",
   "entry": { "ui": "ui.js" },
   "collections": {
     "habits": {

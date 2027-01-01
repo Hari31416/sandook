@@ -1,0 +1,21 @@
+{
+  "manifest": 1,
+  "id": "pdf-tools",
+  "name": "PDF tools",
+  "version": "0.1.0",
+  "sdk": 1,
+  "description": "Merge, split, shrink and make PDFs.",
+  "category": "documents",
+  "icon": "icon.svg",
+  "entry": {
+    "ui": "ui.js",
+    "logic": "logic.js"
+  },
+  "actions": [
+    {
+      "id": "open",
+      "title": "Open in PDF tools",
+      "accepts": ["application/pdf", "image/jpeg", "image/png", "image/webp"]
+    }
+  ]
+}
