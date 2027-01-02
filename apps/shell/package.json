@@ -19,6 +19,7 @@
     "@sandook/image-tools": "workspace:*",
     "@sandook/notes": "workspace:*",
     "@sandook/pdf-tools": "workspace:*",
+    "@sandook/scan": "workspace:*",
     "@sandook/sdk": "workspace:*",
     "@sandook/ui": "workspace:*",
     "lucide-react": "1.94.0",

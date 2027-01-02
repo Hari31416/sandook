@@ -786,11 +786,12 @@ Two devices edit one note offline, and both versions survive. The last opened no
     "scans": {
       "version": 1, "merge": "latest", "indexes": ["createdAt"],
       "schema": {
-        "type": "object", "required": ["name", "sourceFile", "textFile", "createdAt"],
+        "type": "object", "required": ["name", "sourceFile", "pageCount", "model", "createdAt"],
         "properties": {
           "name": { "type": "string" },
           "sourceFile": { "type": "string" },
-          "textFile": { "type": "string" },
+          "pageCount": { "type": "integer" },
+          "model": { "type": "string" },
           "createdAt": { "type": "integer" }
         }
       }
@@ -798,25 +799,26 @@ Two devices edit one note offline, and both versions survive. The last opened no
     "pages": {
       "version": 1, "merge": "latest", "indexes": ["scan"],
       "schema": {
-        "type": "object", "required": ["scan", "number", "text", "source"],
+        "type": "object", "required": ["scan", "number", "title", "text", "source"],
         "properties": {
-          "scan": { "type": "string" }, "number": { "type": "integer" }, "text": { "type": "string" },
+          "scan": { "type": "string" }, "number": { "type": "integer" },
+          "title": { "type": "string" }, "text": { "type": "string" },
           "source": { "enum": ["text", "ocr", "failed"] }
         }
       },
-      "search": { "title": "text", "route": "/page/{id}" }
+      "search": { "title": "title", "text": ["text"], "route": "/page/{id}" }
     }
   },
   "actions": [{
-    "id": "extract-text", "title": "Extract text",
+    "id": "extract-text", "title": "Read the text",
     "accepts": ["application/pdf", "image/*"], "returns": ["text/markdown"]
   }]
 }
 ```
 
 1. The user picks a PDF. `files.pick` returns its info, and `ai.ocr` returns the pages. The first time, the shell asks which model to download.
-2. Scan stores the text with `files.create`, then writes the scan and its pages in one `batch`.
-3. "Send to..." calls `actions.send` with the text. The shell offers Notes, and the user picks it.
+2. Scan writes the scan and its pages in one `batch`. A page has the ID `<scan>:<number>`, so reading the file again replaces it.
+3. "Send to..." calls `actions.send` with the text of all pages. Text over 1 MB goes as a file, which Scan makes for this and then gives up. The shell offers Notes, and the user picks it.
 4. Notes writes the note and returns `open: "/note/<id>"`.
 
 A second device may get the records before the PDF. `here: false` lets Scan show "still on your other device", and `files.watch` tells it when the PDF has arrived.

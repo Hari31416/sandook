@@ -17,7 +17,7 @@ Sandboxed plugins need a browser that enforces the `Connection-Allowlist` header
 ## Repository layout
 
 - `apps/shell` is the host app, launcher, command palette and settings.
-- `apps/notes`, `apps/pdf-tools` and `apps/image-tools` are the built-in apps.
+- `apps/notes`, `apps/scan`, `apps/pdf-tools` and `apps/image-tools` are the built-in apps.
 - `packages/sdk` is the published [`@sandook/sdk`](https://www.npmjs.com/package/@sandook/sdk) package with types, manifest validation and client helpers.
 - `packages/core` owns storage (IndexedDB, OPFS, Web Locks), merge, backup and plugin sandboxing.
 - `packages/sync` holds the sync protocol, pairing and WebRTC transport with no storage code.

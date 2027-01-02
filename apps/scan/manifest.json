@@ -1,0 +1,58 @@
+{
+  "manifest": 1,
+  "id": "scan",
+  "name": "Scan",
+  "version": "0.1.0",
+  "sdk": 1,
+  "description": "Read the text of PDFs and pictures.",
+  "category": "documents",
+  "icon": "icon.svg",
+  "entry": {
+    "ui": "ui.js",
+    "logic": "logic.js"
+  },
+  "permissions": ["ai.ocr"],
+  "collections": {
+    "scans": {
+      "version": 1,
+      "merge": "latest",
+      "indexes": ["createdAt"],
+      "schema": {
+        "type": "object",
+        "required": ["name", "sourceFile", "pageCount", "model", "createdAt"],
+        "properties": {
+          "name": { "type": "string" },
+          "sourceFile": { "type": "string" },
+          "pageCount": { "type": "integer" },
+          "model": { "type": "string" },
+          "createdAt": { "type": "integer" }
+        }
+      }
+    },
+    "pages": {
+      "version": 1,
+      "merge": "latest",
+      "indexes": ["scan"],
+      "schema": {
+        "type": "object",
+        "required": ["scan", "number", "title", "text", "source"],
+        "properties": {
+          "scan": { "type": "string" },
+          "number": { "type": "integer" },
+          "title": { "type": "string" },
+          "text": { "type": "string" },
+          "source": { "enum": ["text", "ocr", "failed"] }
+        }
+      },
+      "search": { "title": "title", "text": ["text"], "route": "/page/{id}" }
+    }
+  },
+  "actions": [
+    {
+      "id": "extract-text",
+      "title": "Read the text",
+      "accepts": ["application/pdf", "image/*"],
+      "returns": ["text/markdown"]
+    }
+  ]
+}

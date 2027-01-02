@@ -4,6 +4,7 @@ import {
   type FileInfo,
   type Json,
   type PutOptions,
+  type Query,
   type Rec,
   type Records,
   type Sdk,
@@ -164,9 +165,11 @@ export function fakeSdk(
       const found = find(collection, id);
       return found && toRec<T>(found);
     },
-    list: async <T>(collection: string) => ({
+    // Only `equals`, and in no set order.
+    list: async <T>(collection: string, { index, equals }: Query = {}) => ({
       items: store.records
         .filter((r) => r.app === app && r.collection === collection)
+        .filter((r) => !index || equals === undefined || r.data[index] === equals)
         .map((r) => toRec<T>(r)),
     }),
     put: async <T>(collection: string, id: string, data: T, options?: PutOptions) =>

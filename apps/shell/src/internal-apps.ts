@@ -5,6 +5,8 @@ import notesIcon from '@sandook/notes/icon.svg';
 import notesManifest from '@sandook/notes/manifest.json';
 import pdfToolsIcon from '@sandook/pdf-tools/icon.svg';
 import pdfToolsManifest from '@sandook/pdf-tools/manifest.json';
+import scanIcon from '@sandook/scan/icon.svg';
+import scanManifest from '@sandook/scan/manifest.json';
 
 /**
  * The only module in the shell allowed to name internal apps.
@@ -17,6 +19,12 @@ export const internalApps: InternalApp[] = [
     iconUrl: notesIcon,
     loadUi: async () => (await import('@sandook/notes/ui')).default,
     loadLogic: async () => (await import('@sandook/notes/logic')).default,
+  },
+  {
+    manifest: scanManifest,
+    iconUrl: scanIcon,
+    loadUi: async () => (await import('@sandook/scan/ui')).default,
+    loadLogic: async () => (await import('@sandook/scan/logic')).default,
   },
   {
     manifest: pdfToolsManifest,
