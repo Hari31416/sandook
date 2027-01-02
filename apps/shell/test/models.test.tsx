@@ -124,16 +124,18 @@ describe('when an app needs a model', () => {
 
 describe('the Models tab', () => {
   const row = (name: string) => screen.findByRole('listitem', { name });
+  const using = (name: string) => screen.getByRole('radio', { name: `Use ${name}` });
 
   it('downloads, adds a language, changes the model and deletes it', async () => {
     const shell = open('/settings/models');
     const { user } = shell;
     expect(await row('Tesseract')).toHaveTextContent('Not downloaded');
+    expect(using('Tesseract')).toBeDisabled();
     await user.click(await screen.findByRole('button', { name: 'Download: Tesseract' }));
     const first = await screen.findByRole('dialog');
     await user.click(within(first).getByRole('checkbox', { name: /Hindi/ }));
     await user.click(within(first).getByRole('button', { name: /^Download/ }));
-    await waitFor(async () => expect(await row('Tesseract')).toHaveTextContent('In use'));
+    await waitFor(() => expect(using('Tesseract')).toBeChecked());
     expect(await parts(shell, 'tesseract')).toEqual(['eng']);
 
     await user.click(screen.getByRole('button', { name: 'Add languages: Tesseract' }));
@@ -142,14 +144,14 @@ describe('the Models tab', () => {
     await waitFor(async () => expect(await parts(shell, 'tesseract')).toEqual(['eng', 'hin']));
 
     await act(() => shell.core.models.download('ocria-nano', { parts: [], acceptLicence: true }));
-    await user.click(await screen.findByRole('button', { name: 'Use OCRia-nano' }));
-    await waitFor(async () => expect(await row('OCRia-nano')).toHaveTextContent('In use'));
-    expect(await row('Tesseract')).not.toHaveTextContent('In use');
+    await user.click(await screen.findByRole('radio', { name: 'Use OCRia-nano' }));
+    await waitFor(() => expect(using('OCRia-nano')).toBeChecked());
+    expect(using('Tesseract')).not.toBeChecked();
 
     await user.click(screen.getByRole('button', { name: 'Delete OCRia-nano' }));
     const confirm = await screen.findByRole('dialog');
     await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
-    await waitFor(async () => expect(await row('Tesseract')).toHaveTextContent('In use'));
+    await waitFor(() => expect(using('Tesseract')).toBeChecked());
     expect(await parts(shell, 'ocria-nano')).toEqual([]);
   });
 

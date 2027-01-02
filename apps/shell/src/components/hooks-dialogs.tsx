@@ -147,6 +147,7 @@ export function HooksDialogs({
           {active.kind === 'needModel' ? (
             <NeedModelDialog
               core={core}
+              task={active.task}
               appName={appName(active.app)}
               onDecision={(ready) => controller.resolvePending(active.id, ready)}
             />

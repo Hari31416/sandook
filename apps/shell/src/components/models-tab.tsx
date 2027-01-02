@@ -1,7 +1,9 @@
 import type { Core, ModelState } from '@sandook/core';
-import { Badge, Button } from '@sandook/ui';
+import { Button } from '@sandook/ui';
+import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage, formatBytes } from '../format';
+import { MODEL_TASKS, TASK_ORDER } from '../model-tasks';
 import { useModels } from '../use-models';
 import { ConfirmDialog } from './confirm-dialog';
 import { ModelDialog } from './model-dialog';
@@ -16,13 +18,116 @@ function statusText({ status, bytes, parts, downloaded }: ModelState): string {
   return `${formatBytes(bytes)} · ${names.join(', ')}`;
 }
 
+/** The models for one task. The radio button picks the one that apps get. */
+function TaskModels({
+  task,
+  models,
+  error,
+  onChoose,
+  onDownload,
+  onDelete,
+}: {
+  task: ModelState['task'];
+  models: ModelState[];
+  error: string | undefined;
+  onChoose: (model: ModelState) => void;
+  onDownload: (model: ModelState) => void;
+  onDelete: (model: ModelState) => void;
+}) {
+  const { title, description, parts } = MODEL_TASKS[task];
+  const headingId = `${task}-models-heading`;
+  return (
+    <section
+      className="rounded-lg border border-border bg-card px-5 pt-5 sm:px-6"
+      aria-labelledby={headingId}
+    >
+      <h2 id={headingId} className="text-lg font-semibold text-foreground">
+        {title}
+      </h2>
+      <p className="text-sm text-muted-foreground">{description}</p>
+      {error ? (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <ul className="mt-4 flex flex-col">
+        {models.map((model) => {
+          const { id, name, status, chosen, bytes } = model;
+          const more = model.parts.some((part) => !model.downloaded.includes(part.id));
+          const action =
+            status === 'none'
+              ? 'Download'
+              : status === 'outdated'
+                ? 'Update'
+                : status === 'ready' && more
+                  ? `Add ${parts}`
+                  : undefined;
+          return (
+            <li
+              key={id}
+              aria-label={name}
+              className="flex flex-wrap items-start justify-end gap-x-4 gap-y-2 border-t border-border py-4"
+            >
+              <label className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+                <input
+                  type="radio"
+                  name={`${task}-model`}
+                  aria-label={`Use ${name}`}
+                  className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                  checked={chosen}
+                  disabled={status !== 'ready'}
+                  onChange={() => onChoose(model)}
+                />
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="font-semibold text-foreground">{name}</span>
+                  <span className="max-w-lg text-sm text-muted-foreground">
+                    {model.description}
+                  </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {statusText(model)}
+                  </span>
+                </span>
+              </label>
+              <div className="flex shrink-0 items-center gap-1">
+                {action ? (
+                  <Button
+                    variant={status === 'ready' ? 'quiet' : 'outline'}
+                    size="sm"
+                    aria-label={`${action}: ${name}`}
+                    onClick={() => onDownload(model)}
+                  >
+                    {action}
+                  </Button>
+                ) : null}
+                {bytes > 0 && status !== 'downloading' ? (
+                  <Button
+                    variant="quiet-destructive"
+                    size="icon"
+                    aria-label={`Delete ${name}`}
+                    title={`Delete ${name}`}
+                    onClick={() => onDelete(model)}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function ModelsTab({ core }: { core: Core }) {
   const { models, error, load } = useModels(core);
   const [downloading, setDownloading] = useState<ModelState | undefined>(undefined);
   const [deleting, setDeleting] = useState<ModelState | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
-  const [chooseError, setChooseError] = useState<string | undefined>(undefined);
+  const [chooseError, setChooseError] = useState<
+    { task: ModelState['task']; text: string } | undefined
+  >(undefined);
 
   if (error) {
     return (
@@ -41,7 +146,10 @@ export function ModelsTab({ core }: { core: Core }) {
     try {
       await core.models.choose(model.task, model.id);
     } catch (err) {
-      setChooseError(errorMessage(err, 'Could not change the model.'));
+      setChooseError({
+        task: model.task,
+        text: errorMessage(err, 'Could not change the model.'),
+      });
     }
   };
 
@@ -58,89 +166,28 @@ export function ModelsTab({ core }: { core: Core }) {
     }
   };
 
+  const used = models.reduce((sum, { bytes }) => sum + bytes, 0);
+
   return (
     <div className="flex flex-col gap-5">
-      <section
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 sm:p-6"
-        aria-labelledby="ocr-models-heading"
-      >
-        <div>
-          <h2 id="ocr-models-heading" className="text-lg font-semibold text-foreground">
-            Reading text
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Apps use one of these models to read text from PDFs and pictures. It runs on this
-            device, so your files stay here. Models do not sync and are not part of a backup.
-          </p>
-        </div>
-        {chooseError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {chooseError}
-          </p>
-        ) : null}
-        <ul className="flex flex-col">
-          {models.map((model) => {
-            const { id, name, status, chosen, bytes } = model;
-            const more = model.parts.some((part) => !model.downloaded.includes(part.id));
-            const action =
-              status === 'none'
-                ? 'Download'
-                : status === 'outdated'
-                  ? 'Update'
-                  : status === 'ready' && more
-                    ? 'Add languages'
-                    : undefined;
-            return (
-              <li
-                key={id}
-                aria-label={name}
-                className="flex flex-col gap-3 border-t border-border py-4 sm:flex-row sm:items-start sm:justify-between"
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground">{name}</span>
-                    {chosen ? <Badge variant="neutral">In use</Badge> : null}
-                  </div>
-                  <p className="max-w-md text-sm text-muted-foreground">{model.description}</p>
-                  <p className="text-xs text-muted-foreground tabular-nums">{statusText(model)}</p>
-                </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {status === 'ready' && !chosen ? (
-                    <Button
-                      variant="outline"
-                      aria-label={`Use ${name}`}
-                      onClick={() => void choose(model)}
-                    >
-                      Use this model
-                    </Button>
-                  ) : null}
-                  {action ? (
-                    <Button
-                      variant="outline"
-                      aria-label={`${action}: ${name}`}
-                      onClick={() => setDownloading(model)}
-                    >
-                      {action}
-                    </Button>
-                  ) : null}
-                  {bytes > 0 && status !== 'downloading' ? (
-                    <Button
-                      variant="quiet-destructive"
-                      aria-label={`Delete ${name}`}
-                      onClick={() => {
-                        setDeleteError(undefined);
-                        setDeleting(model);
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <p className="text-sm text-muted-foreground">
+        Models run on this device, so your files stay here. They do not sync and are not part of a
+        backup.{used > 0 ? ` They take up ${formatBytes(used)} now.` : ''}
+      </p>
+      {TASK_ORDER.map((task) => (
+        <TaskModels
+          key={task}
+          task={task}
+          models={models.filter((model) => model.task === task)}
+          error={chooseError?.task === task ? chooseError.text : undefined}
+          onChoose={(model) => void choose(model)}
+          onDownload={setDownloading}
+          onDelete={(model) => {
+            setDeleteError(undefined);
+            setDeleting(model);
+          }}
+        />
+      ))}
 
       {downloading ? (
         <ModelDialog
@@ -148,7 +195,7 @@ export function ModelsTab({ core }: { core: Core }) {
           models={[downloading]}
           title={
             downloading.status === 'ready'
-              ? `Add languages to ${downloading.name}`
+              ? `Add ${MODEL_TASKS[downloading.task].parts} to ${downloading.name}`
               : `Download ${downloading.name}`
           }
           description={downloading.description}

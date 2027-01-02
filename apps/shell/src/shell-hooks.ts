@@ -1,4 +1,11 @@
-import type { ActionChoice, AppKey, PickedFile, RunOptions, ShellHooks } from '@sandook/core';
+import type {
+  ActionChoice,
+  AppKey,
+  ModelState,
+  PickedFile,
+  RunOptions,
+  ShellHooks,
+} from '@sandook/core';
 import type { Item, SdkError, Stop } from '@sandook/sdk';
 import { errorMessage } from './format';
 import type { Router } from './routing';
@@ -25,7 +32,7 @@ export type PendingHookDialog =
     >
   | PendingEntry<'saveFile', { name: string; data: Blob }, void>
   | PendingEntry<'allowMoreStorage', { app: AppKey; usedBytes: number }, boolean>
-  | PendingEntry<'needModel', { app: AppKey }, boolean>;
+  | PendingEntry<'needModel', { app: AppKey; task: ModelState['task'] }, boolean>;
 
 export interface ShellHooksController {
   hooks: ShellHooks;
@@ -165,7 +172,8 @@ export function createShellHooksController(
         usedBytes: request.usedBytes,
         cancelValue: false,
       }),
-    needModel: ({ app, signal }) => enqueue({ kind: 'needModel', app, cancelValue: false }, signal),
+    needModel: ({ app, task, signal }) =>
+      enqueue({ kind: 'needModel', app, task, cancelValue: false }, signal),
     route: {
       current: (app) => router.appCurrent(app),
       go: (app, path) => router.appGo(app, path),

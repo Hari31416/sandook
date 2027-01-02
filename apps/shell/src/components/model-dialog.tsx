@@ -12,6 +12,7 @@ import {
 } from '@sandook/ui';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, formatBytes } from '../format';
+import { MODEL_TASKS } from '../model-tasks';
 import { useModels } from '../use-models';
 import { ChoiceList } from './choice-list';
 
@@ -132,7 +133,9 @@ export function ModelDialog({
 
             {optional.length > 0 ? (
               <fieldset className="flex flex-col gap-2">
-                <legend className="pb-1 font-medium text-foreground">Languages</legend>
+                <legend className="pb-1 font-medium text-foreground first-letter:uppercase">
+                  {MODEL_TASKS[model.task].parts}
+                </legend>
                 {parts.map((part) => {
                   const fixed = part.required || downloaded.includes(part.id);
                   return (
@@ -232,14 +235,16 @@ export function ModelDialog({
 export function NeedModelDialog({
   core,
   appName,
+  task,
   onDecision,
 }: {
   core: Core;
   appName: string;
+  task: ModelState['task'];
   onDecision: (ready: boolean) => void;
 }) {
   const { models, error } = useModels(core);
-  const usable = models?.filter(({ task }) => task === 'ocr');
+  const usable = models?.filter((model) => model.task === task);
   // Also when another tab has downloaded one in the meantime.
   const ready = usable?.some(({ status }) => status === 'ready') ?? false;
   useEffect(() => {
@@ -253,8 +258,8 @@ export function NeedModelDialog({
     <ModelDialog
       core={core}
       models={usable}
-      title="Download a model to read text"
-      description={`${appName} needs a model to read text from PDFs and pictures. You download it once, and then it runs on this device, so your files stay here.`}
+      title={`Download a model to ${MODEL_TASKS[task].short}`}
+      description={`${appName} needs a model to ${MODEL_TASKS[task].purpose}. You download it once, and then it runs on this device, so your files stay here.`}
       onDone={() => onDecision(true)}
       onClose={() => onDecision(false)}
     />
