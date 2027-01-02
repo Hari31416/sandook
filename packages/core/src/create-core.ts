@@ -1,6 +1,9 @@
 // The real core: wiring only. The logic is in the modules this puts together.
+import { createRuntime, MODELS, type ModelSpec, type ModelWorker } from '@sandook/ai';
 import { SdkError } from '@sandook/sdk';
 import { trysteroNetwork, type Network } from '@sandook/sync';
+import { createModelStore } from './ai/model-store.js';
+import { createTurn } from './ai/turn.js';
 import { createActions } from './app/actions.js';
 import { createMoves } from './app/moves.js';
 import { createRegistry } from './app/registry.js';
@@ -36,6 +39,9 @@ export interface Environment {
   fetch?: Fetch;
   kdf?: Kdf;
   network?: () => Promise<Network>;
+  models?: readonly ModelSpec[];
+  /** Starts the worker that holds a model. */
+  spawn?: () => Promise<ModelWorker>;
 }
 
 export async function composeCore(
@@ -151,7 +157,29 @@ export async function composeCore(
     emit: topics.emit,
     persist: requestPersistence,
   });
-  const storage = createStorage(named, files, env.storage, manager.appNames);
+  const turn = createTurn(locks, name);
+  const runtime = createRuntime({
+    // Here, so that opening the shell loads no model code.
+    spawn: env.spawn ?? (async () => (await import('@sandook/ai/worker')).spawn()),
+    turn,
+    onLoaded: () => topics.emit('models'),
+  });
+  const models = createModelStore({
+    specs: env.models ?? MODELS,
+    db: store.db,
+    content: contentStore(
+      async () => (await env.root()).getDirectoryHandle('models', { create: true }),
+      locks,
+      `${name}:models`,
+    ),
+    locks,
+    name,
+    fetch: env.fetch,
+    changed: manager.emitInAllTabs,
+    loaded: runtime.loaded,
+    unload: runtime.unload,
+  });
+  const storage = createStorage(named, files, env.storage, manager.appNames, models.bytes);
 
   await moves.recover();
   await registry.sync();
@@ -164,6 +192,7 @@ export async function composeCore(
   });
   // Not awaited: another tab's export can hold it back.
   void files.collectGarbage().catch((error: unknown) => console.error(error));
+  void models.collectGarbage().catch((error: unknown) => console.error(error));
 
   const core: Core = {
     apps: {
@@ -227,6 +256,7 @@ export async function composeCore(
     },
     sync: { ...manager.core, exportFile },
     websites: createWebsites(store.coreRecords, () => crypto.randomUUID()),
+    models: models.core,
     conflicts: () => store.conflicts(),
     held: () => store.held(),
     search: (text, options) => store.search(text, options),
@@ -237,6 +267,8 @@ export async function composeCore(
     core,
     close: () => {
       unsubscribe();
+      runtime.close();
+      turn.close();
       manager.close();
       topics.close();
       store.close();

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@noble/hashes": "2.5.1",
+    "@sandook/ai": "workspace:*",
     "@sandook/sdk": "workspace:*",
     "@sandook/sync": "workspace:*",
     "dexie": "4.4.7"

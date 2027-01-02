@@ -1,3 +1,4 @@
+import { MODELS } from '@sandook/ai/models';
 import type { Core } from '../core.js';
 import type { FakeContext } from './fake-context.js';
 
@@ -30,6 +31,11 @@ export function fakeStorage({ apps, store, state, gate, changed }: FakeContext):
         quotaBytes: 2 * 1024 ** 3,
         apps: usage,
         unusedFileBytes,
+        modelBytes: MODELS.flatMap(({ id, parts }) =>
+          parts.filter((part) => state.models.downloaded[id]?.includes(part.id)),
+        )
+          .flatMap(({ files }) => files)
+          .reduce((sum, { bytes }) => sum + bytes, 0),
       };
     },
     persistence: async () => {

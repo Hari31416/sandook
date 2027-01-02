@@ -12,6 +12,7 @@ export function createStorage(
   manager: Manager | undefined = globalThis.navigator?.storage,
   /** Of apps that other devices have. */
   otherNames: () => Promise<Map<string, string>> = async () => new Map(),
+  modelBytes: () => Promise<number> = async () => 0,
 ): Core['storage'] {
   const persistence = async (
     ask: ((this: StorageManager) => Promise<boolean>) | undefined,
@@ -23,10 +24,11 @@ export function createStorage(
   return {
     usage: () =>
       guard(async () => {
-        const [records, stored, others, estimate] = await Promise.all([
+        const [records, stored, others, models, estimate] = await Promise.all([
           store.usage(),
           files.usage(),
           otherNames(),
+          modelBytes(),
           manager?.estimate?.(),
         ]);
         const installed = new Map(store.installed().map(({ app, name }) => [app, name]));
@@ -40,12 +42,14 @@ export function createStorage(
           recordBytes: byApp.get(app)?.bytes ?? 0,
           fileBytes: stored.apps.get(app) ?? 0,
         }));
-        const counted = stored.content + records.reduce((sum, each) => sum + each.bytes, 0);
+        const counted =
+          stored.content + models + records.reduce((sum, each) => sum + each.bytes, 0);
         return {
           usedBytes: estimate?.usage ?? counted,
           quotaBytes: estimate?.quota ?? 0,
           apps,
           unusedFileBytes: stored.unused,
+          modelBytes: models,
         };
       }),
     persistence: () => guard(() => persistence(manager?.persisted)),

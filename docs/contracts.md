@@ -631,10 +631,11 @@ interface OcrPage {
 
 - **Permission.** `ocr` needs `ai.ocr`. Without it the call fails with `denied`, for internal apps too.
 - **Input** is a PDF or an image that the app can reach. `not-here` means the content is still on another device. Another type, a damaged file or a locked PDF fails with `invalid` and a message for the user.
-- **Text that is already there.** A PDF page with usable text is not read again, and has `source: 'text'`. The model reads the pages that are pictures.
+- **Text that is already there.** A PDF page with usable text is not read again, and has `source: 'text'`. The model reads the pages that are pictures. It also reads a page whose own text is in Devanagari or a related script, because LiteParse puts spaces inside those words.
+- **Pages on their side or head** are turned before they are read.
 - **One bad page** does not fail the file. It comes back as `failed` with no text, and the app says which page it was.
 - **Same result, not the same text.** Two models, or two versions of one, can read a page differently. An app stores the text and does not read the file again to get it back.
-- **Older shells** have no `ai`. Every call fails with `unsupported`.
+- **Older shells** have no `ai`, so `sdk.ai` is undefined there. A plugin that should also run on them checks for it.
 
 **Across the sandbox**, the SDK client keeps `signal` and `onProgress` on the app's side. It sends a `cancel` message with the ID of the call, and the host sends `progress` messages with that ID. An app that closes cancels its calls.
 
@@ -642,7 +643,7 @@ interface OcrPage {
 
 The first call of a task opens a dialog in the shell. It shows the models for the task with their size, where they are downloaded from, and their licence. The call waits while the model downloads. If the user closes the dialog, it fails with `cancelled`.
 
-The choice is kept for each task and applies to every app. It is stored in the `local` table, so it never syncs.
+The choice is kept for each task and applies to every app. It is stored in the `local` table, so it never syncs. The first model that is downloaded becomes the choice. If the chosen one is deleted or out of date, another that is ready takes its place.
 
 ### Models
 
@@ -661,13 +662,13 @@ interface ModelInfo {
 ```
 
 - **Files** are pinned by address, size and SHA-256. The address names a fixed version, never a branch.
-- **Storage.** Core keeps them in OPFS under `models/<sha256>`, apart from the files of apps. Two models that need the same file share it.
+- **Storage.** Core keeps them in OPFS under `models/blobs/<sha256>`, apart from the files of apps. Two models that need the same file share it.
 - **Checking.** A file is checked when it is downloaded, and joins the store only if it matches. A file that arrives broken is thrown away and fetched once more, then the download fails.
-- **Resuming.** Files that are complete stay after a break. A file that was cut off starts again.
+- **Resuming.** Files that are complete stay after a break, such as a lost connection or a closed tab. A file that was cut off starts again. If the user cancels, everything from that download goes.
 - **Nothing is contacted** before the user starts a download. The host then sees the user's IP address and which model they want, and the dialog names it.
 - **Licences.** If `accept` is set, the download starts only after the user agrees to it. Core stores which licence text was accepted, and asks again if it changes.
 - **Deleting** a model stops what it is running and removes the files that no other model needs.
-- **Updates.** A new version of the shell can pin newer files. The old model is then shown as out of date, and keeps working only if the build still has the code for it. Otherwise the user downloads it again.
+- **Updates.** A new version of the shell can pin newer files. The model is then `outdated` and is not used until the user downloads it again, which fetches only the files that changed.
 - **Never in** a backup, a sync file or a sync.
 
 The models of milestone 3:
@@ -691,7 +692,7 @@ The OCRia licence does not allow work for an organisation with more than $2M in 
 - **Cancelling** ends the worker if the job has started, since the code inside cannot be interrupted. The next job loads the model again.
 - **One page at a time.** Pages are read in turn and each result leaves the worker at once, so a long file does not fill its memory.
 - **Crashes.** If the worker dies or runs out of memory, that page is marked `failed` and the next one starts in a new worker. Two in a row end the job with `internal`.
-- **Tabs.** Each tab has its own workers. A Web Lock lets one tab run a job at a time, so two tabs do not load two models.
+- **Tabs.** Each tab has its own workers. A tab holds a Web Lock while it has a model in memory, so two tabs do not load two. A tab that waits tells the others, and the one with the lock lets go as soon as it has no job.
 - **A hidden tab** goes on, but the browser may slow it down.
 
 ### What the shell calls
@@ -712,6 +713,7 @@ interface Core {
 interface ModelState extends ModelInfo {
   status: 'none' | 'downloading' | 'ready' | 'outdated'
   downloaded: string[]               // parts
+  bytes: number                      // on this device, including an unfinished download
   chosen: boolean
   loaded: boolean
 }

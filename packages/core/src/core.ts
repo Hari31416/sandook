@@ -14,6 +14,7 @@ import type {
   Stop,
   UiEntry,
 } from '@sandook/sdk';
+import type { ModelTask } from '@sandook/ai/models';
 import type { ConnectionStatus, FileStatus, IceServer } from '@sandook/sync';
 
 /** What data is stored under: the `id` of an internal app, the manifest URL of a plugin. */
@@ -175,6 +176,28 @@ export interface Core {
     /** On the devices this one syncs with too. */
     remove(id: string): Promise<void>;
   };
+  /** What AI runs on. Models never sync and are never in a backup. */
+  models: {
+    list(): Promise<ModelState[]>;
+    /**
+     * Contacts the model's host, and nothing else does. Required parts are always included.
+     * `acceptLicence` is needed when the model has `licence.accept`. A connection that breaks
+     * rejects with `network`, and the next call goes on from the files that are complete.
+     */
+    download(
+      id: string,
+      options: {
+        parts: string[];
+        acceptLicence?: boolean;
+        signal?: AbortSignal;
+        onProgress?: (done: number, total: number) => void;
+      },
+    ): Promise<void>;
+    /** Without `parts`, all of it. Also ends its download and its jobs. */
+    remove(id: string, parts?: string[]): Promise<void>;
+    /** Rejects with `invalid` if the model is not ready. */
+    choose(task: ModelTask, id: string): Promise<void>;
+  };
   conflicts(): Promise<Conflict[]>;
   held(): Promise<HeldRecord[]>;
   /** Across all apps. */
@@ -220,7 +243,36 @@ export interface SyncStatus {
   files: FileStatus;
 }
 
-export type CoreTopic = 'apps' | 'files' | 'storage' | 'records' | 'sync' | 'websites';
+export type CoreTopic = 'apps' | 'files' | 'storage' | 'records' | 'sync' | 'websites' | 'models';
+
+/** A model the shell offers. Its files come from `source`. */
+export interface ModelInfo {
+  id: string;
+  name: string;
+  task: ModelTask;
+  /** What it is good and bad at. */
+  description: string;
+  /** `accept` is what the user has to agree to first. */
+  licence: { name: string; url: string; accept?: string };
+  source: string;
+  /** Such as languages. The model does not run without the required ones. */
+  parts: { id: string; name: string; bytes: number; required: boolean }[];
+}
+
+export interface ModelState extends ModelInfo {
+  /** An `outdated` model is not used until it is downloaded again. */
+  status: 'none' | 'downloading' | 'ready' | 'outdated';
+  /** The IDs of its parts that are here. */
+  downloaded: string[];
+  /** On this device, including an unfinished download. */
+  bytes: number;
+  /** The one its task uses. */
+  chosen: boolean;
+  /** In memory, in this tab. */
+  loaded: boolean;
+}
+
+export type { ModelTask };
 
 export interface Website {
   id: string;
@@ -285,6 +337,7 @@ export interface StorageUsage {
     fileBytes: number;
   }[];
   unusedFileBytes: number;
+  modelBytes: number;
 }
 
 export type Persistence = 'persisted' | 'not-persisted' | 'unsupported';

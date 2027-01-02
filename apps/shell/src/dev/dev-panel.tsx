@@ -13,7 +13,7 @@ export function DevPanel({
   hooksController: ShellHooksController;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<Omit<FakeState, 'sync'>>({
+  const [state, setState] = useState<Omit<FakeState, 'sync' | 'models' | 'downloadMs'>>({
     empty: false,
     loading: false,
     error: undefined,

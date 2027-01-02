@@ -19,6 +19,10 @@ export interface FakeState {
   conflicts: boolean;
   /** Links and their state. */
   sync: SyncStatus;
+  /** The parts of each model that are here, and the chosen model. */
+  models: { downloaded: Record<string, string[]>; chosen?: string };
+  /** How long a model takes to download. */
+  downloadMs: number;
 }
 
 /** What the parts of the fake share. */

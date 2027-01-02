@@ -4,6 +4,7 @@ import { fakeBackup } from './fake-backup.js';
 import type { FakeContext, FakeState } from './fake-context.js';
 import { fakeFiles } from './fake-files.js';
 import { fakeShellHooks } from './fake-hooks.js';
+import { fakeModels } from './fake-models.js';
 import { fakePlugins } from './fake-plugins.js';
 import { fakeSdk, type FakeStore } from './fake-sdk.js';
 import { fakeStorage } from './fake-storage.js';
@@ -35,6 +36,8 @@ export function createFakeCore(
       links: [],
       files: { waiting: 0, bytes: 0, broken: 0 },
     },
+    models: { downloaded: {} },
+    downloadMs: 0,
     ...initial,
   };
   const sample = sampleData();
@@ -118,7 +121,7 @@ export function createFakeCore(
         waiting.forEach((resolve) => resolve());
         waiting = [];
       }
-      changed('apps', 'files', 'storage', 'records', 'sync', 'websites');
+      changed('apps', 'files', 'storage', 'records', 'sync', 'websites', 'models');
     },
     apps: {
       list: async () => {
@@ -196,6 +199,7 @@ export function createFakeCore(
     backup,
     sync: { ...fakeSync(context), exportFile },
     websites: fakeWebsites(context),
+    models: fakeModels(context),
     conflicts: async () => {
       await gate();
       return state.conflicts && !state.empty ? structuredClone(sample.conflicts) : [];

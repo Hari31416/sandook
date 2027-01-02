@@ -285,6 +285,9 @@ importers:
       '@noble/hashes':
         specifier: 2.5.1
         version: 2.5.1
+      '@sandook/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@sandook/sdk':
         specifier: workspace:*
         version: link:../sdk
