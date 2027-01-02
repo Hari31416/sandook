@@ -184,6 +184,12 @@ export function CommandPaletteBody({
         route: { view: 'settings', tab: 'storage' },
       },
       {
+        id: 'cmd:models',
+        label: 'Settings: Models',
+        meta: 'Settings',
+        route: { view: 'settings', tab: 'models' },
+      },
+      {
         id: 'cmd:backup',
         label: 'Settings: Backup',
         meta: 'Settings',

@@ -26,10 +26,12 @@ type PendingConfirm =
 export function StorageTab({
   core,
   onDataChanged,
+  onShowModels,
   onInstall,
 }: {
   core: Core;
   onDataChanged: () => void;
+  onShowModels: () => void;
   onInstall: (url: string) => void;
 }) {
   const [usage, setUsage] = useState<StorageUsage | undefined>(undefined);
@@ -176,6 +178,16 @@ export function StorageTab({
           max={quotaBytes > 0 ? quotaBytes : 1}
           aria-label="Storage used"
         />
+        {usage?.modelBytes ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+            <p className="text-sm text-muted-foreground tabular-nums">
+              Models for reading text use {formatBytes(usage.modelBytes)} of this.
+            </p>
+            <Button variant="outline" onClick={onShowModels}>
+              Manage models
+            </Button>
+          </div>
+        ) : null}
       </section>
 
       <section

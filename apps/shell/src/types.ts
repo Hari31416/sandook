@@ -2,7 +2,8 @@ import type { AppKey } from '@sandook/core';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-export type SettingsTab = 'appearance' | 'sync' | 'storage' | 'backup' | 'websites' | 'plugins';
+export type SettingsTab =
+  'appearance' | 'sync' | 'storage' | 'models' | 'backup' | 'websites' | 'plugins';
 
 export type ShellRoute =
   | { view: 'launcher' }

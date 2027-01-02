@@ -6,6 +6,7 @@ import { PAINTS, type Personal } from '../personal';
 import { SETTINGS_TABS } from '../routing';
 import type { SettingsTab, ThemePreference } from '../types';
 import { BackupTab } from './backup-tab';
+import { ModelsTab } from './models-tab';
 import { PluginsTab } from './plugins-tab';
 import { StorageTab } from './storage-tab';
 import { SyncTab } from './sync-tab';
@@ -148,6 +149,7 @@ export function SettingsView({
           <TabsTrigger value="appearance">Appearance</TabsTrigger>
           <TabsTrigger value="sync">Sync</TabsTrigger>
           <TabsTrigger value="storage">Storage</TabsTrigger>
+          <TabsTrigger value="models">Models</TabsTrigger>
           <TabsTrigger value="backup">Backup</TabsTrigger>
           <TabsTrigger value="websites">Websites</TabsTrigger>
           <TabsTrigger value="plugins">Plugins</TabsTrigger>
@@ -170,11 +172,16 @@ export function SettingsView({
           <StorageTab
             core={core}
             onDataChanged={onDataChanged}
+            onShowModels={() => onChangeTab('models')}
             onInstall={(url) => {
               setInstallUrl(url);
               onChangeTab('plugins');
             }}
           />
+        </TabsContent>
+
+        <TabsContent value="models">
+          <ModelsTab core={core} />
         </TabsContent>
 
         <TabsContent value="backup">
