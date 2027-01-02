@@ -374,7 +374,7 @@ export class MarkdownErrorBoundary extends Component<BoundaryProps, BoundaryStat
       return (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-xs text-muted-foreground">
-            Could not format this note. Showing plain text.
+            Could not format this text. Showing plain text.
           </p>
           <pre className="whitespace-pre-wrap break-words rounded-sm border border-border bg-muted p-3 font-mono text-[13px] text-foreground">
             {this.props.source}
@@ -386,12 +386,16 @@ export class MarkdownErrorBoundary extends Component<BoundaryProps, BoundaryStat
   }
 }
 
+const NO_ATTACHMENTS: ReadonlyMap<string, AttachmentEntry> = new Map();
+
+/** Renders untrusted Markdown. HTML shows as text, and no image is fetched. */
 export function MarkdownView({
   source,
-  attachments,
+  attachments = NO_ATTACHMENTS,
 }: {
   source: string;
-  attachments: ReadonlyMap<string, AttachmentEntry>;
+  /** What `attachment:<id>` images show. */
+  attachments?: ReadonlyMap<string, AttachmentEntry>;
 }) {
   if (!source.trim()) {
     return <p className="text-sm text-muted-foreground">Nothing to preview yet.</p>;

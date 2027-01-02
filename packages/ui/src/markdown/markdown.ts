@@ -1,5 +1,6 @@
 import { Lexer, type Token } from 'marked';
-import { parseAttachmentUrl } from './attachments';
+
+export const ATTACHMENT_SCHEME = 'attachment:';
 
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
@@ -22,6 +23,19 @@ export function safeHref(raw: string | undefined): string | undefined {
   const parsed = new URL(trimmed);
   if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) return undefined;
   return parsed.href;
+}
+
+export function parseAttachmentUrl(rawUrl: string): string | undefined {
+  const trimmed = rawUrl.trim();
+  if (!trimmed.toLowerCase().startsWith(ATTACHMENT_SCHEME)) return undefined;
+  const encoded = trimmed.slice(ATTACHMENT_SCHEME.length);
+  if (!encoded) return undefined;
+  try {
+    const id = decodeURIComponent(encoded);
+    return id || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export type ImageTarget =
@@ -130,7 +144,7 @@ export function safeParseMarkdown(source: string): ParseResult {
   if (isExcessivelyNestedMarkdown(source)) {
     return {
       ok: false,
-      reason: 'This note has deeply nested formatting. Showing plain text.',
+      reason: 'This text has deeply nested formatting. Showing plain text.',
     };
   }
   try {
@@ -138,12 +152,7 @@ export function safeParseMarkdown(source: string): ParseResult {
   } catch {
     return {
       ok: false,
-      reason: 'Could not format this note. Showing plain text.',
+      reason: 'Could not format this text. Showing plain text.',
     };
   }
-}
-
-/** Parses Markdown source into AST tokens using GFM without rendering raw HTML. */
-export function parseMarkdown(source: string): Token[] {
-  return Lexer.lex(source, { gfm: true, breaks: false });
 }

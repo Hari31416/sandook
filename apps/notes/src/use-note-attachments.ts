@@ -1,7 +1,7 @@
 import { SdkError, type FileInfo, type Sdk } from '@sandook/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { isImageMime } from './attachments';
-import type { AttachmentEntry } from './markdown-view';
+import type { AttachmentEntry } from '@sandook/ui/markdown';
 
 function errorText(err: unknown, fallback: string): string {
   if (err instanceof SdkError && err.message && err.message !== err.code) return err.message;

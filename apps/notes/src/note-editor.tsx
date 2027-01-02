@@ -4,7 +4,7 @@ import { useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEve
 import { AttachmentsBar } from './attachments-bar';
 import { ConflictView, type ConflictVersion } from './conflict-view';
 import { wrapSelection } from './editor-commands';
-import { MarkdownView, type AttachmentEntry } from './markdown-view';
+import { MarkdownView, type AttachmentEntry } from '@sandook/ui/markdown';
 import type { SaveStatus } from './saver';
 import { displayTitle } from './text';
 import type { NoteData } from './types';

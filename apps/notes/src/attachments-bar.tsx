@@ -1,7 +1,7 @@
 import { Button } from '@sandook/ui';
 import { Download, FileText, Trash2 } from 'lucide-react';
 import { isImageMime } from './attachments';
-import type { AttachmentEntry } from './markdown-view';
+import type { AttachmentEntry } from '@sandook/ui/markdown';
 import { formatFileSize } from './text';
 
 export function AttachmentsBar({

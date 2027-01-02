@@ -1,22 +1,8 @@
+import { ATTACHMENT_SCHEME, parseAttachmentUrl } from '@sandook/ui/markdown';
 import type { NoteRecord } from './types';
-
-export const ATTACHMENT_SCHEME = 'attachment:';
 
 export function attachmentUrl(fileId: string): string {
   return `${ATTACHMENT_SCHEME}${encodeURIComponent(fileId)}`;
-}
-
-export function parseAttachmentUrl(rawUrl: string): string | undefined {
-  const trimmed = rawUrl.trim();
-  if (!trimmed.toLowerCase().startsWith(ATTACHMENT_SCHEME)) return undefined;
-  const encoded = trimmed.slice(ATTACHMENT_SCHEME.length);
-  if (!encoded) return undefined;
-  try {
-    const id = decodeURIComponent(encoded);
-    return id || undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 export function isImageMime(mime: string): boolean {
