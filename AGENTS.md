@@ -8,6 +8,7 @@ change it first, then the code. [docs/plan.md](docs/plan.md) says why.
 - `make setup` installs dependencies and git hooks.
 - `make check` must pass before a commit.
 - `make test-browser` (plugin sandbox) and `make test-e2e` (the built shell) use the installed Chrome, headless. They cover core, the shell and plugins.
+- `make test-models` runs the real OCR models in the same Chrome. Run it after a change in `packages/ai`. The first run downloads 60 MB.
 - The full suites are slow, so run them once, at the end of the task. While working, run only what the change touches: `pnpm exec vitest run <file>`, or `pnpm exec vitest run --config tests/e2e/vitest.config.ts <name>`. A small follow-up, such as a style tweak, needs no full run of its own.
 - `make format`, `make build`, `make dev` (the shell on the fake core), `pnpm run dev` (tests in watch mode).
 
@@ -22,6 +23,7 @@ Lint enforces the first five.
 - Only `packages/core` touches IndexedDB, OPFS, Web Locks and Dexie.
 - Core has no React.
 - `packages/sync` has no storage and does not import core. Core implements its `SyncStore`.
+- `packages/ai` has no storage and does not import core. Only it imports LiteParse and Tesseract.
 - The shell has no storage code.
 - One bound `Sdk` per app. No call accepts an app ID.
 - Keep core logic pure where it can be: clock, merge, schema check and backup format take their

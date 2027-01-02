@@ -1,6 +1,6 @@
 # Milestone 3
 
-Status: agreed, 2027-01-02.
+Status: done, 2027-01-02, except for the check on an 8 GB machine.
 
 Build the model manager, the AI runtime for OCR, and Scan. The [AI section of contracts.md](contracts.md#ai) is the specification.
 
@@ -59,15 +59,15 @@ Pieces 1, 2 and 4 can go side by side. Piece 2 carries the risk, so its browser 
 ## To confirm early
 
 1. LiteParse, Tesseract and OCRia run on files handed to them as bytes. **Confirmed** in Node: one page with English and Hindi text took 0.4 s with Tesseract inside LiteParse, and 2.1 s with OCRia.
-2. They do the same in a worker in Chrome, in the built shell with its headers.
+2. They do the same in a worker in Chrome, in the built shell with its headers. **Confirmed**, with downloads from GitHub and Hugging Face too.
 3. The size of LiteParse is acceptable. Its WASM is 23.5 MB, or 5.6 MB with Brotli. Cloudflare takes files up to 25 MB, so a small growth in a later version would break the deployment.
-4. Text that a PDF already has is usable for Hindi. In a PDF printed by Chrome, LiteParse put spaces inside Hindi words, such as "जि समें". If that is common, pages with text in Devanagari should be read by the model instead.
-5. Word boxes from Tesseract give lines in the right order. In one test the last words of two lines changed places.
-6. Memory on an 8 GB machine, and after 20 scans in a row.
+4. Text that a PDF already has is usable for Hindi. In a PDF printed by Chrome, LiteParse put spaces inside Hindi words, such as "जि समें". **Solved:** the model reads pages with text in Devanagari or a related script.
+5. Word boxes from Tesseract give lines in the right order. In one test the last words of two lines changed places. **Solved:** the tests with real models hold each page to a limit for errors.
+6. Memory. **After 20 scans in a row** it does not grow. The browser process with the model stays at about 700 MB with Tesseract and 970 MB with OCRia, on an M4 Pro. **An 8 GB machine** has not been tried.
 
 ## Left for later
 
 - `embed`, `generate`, the GPU queue and a memory budget for several models: milestone 4.
-- A service worker, so the shell opens without a network: milestone 4.
+- A service worker, so the shell opens without a network: milestone 4. Until then, a shell that was opened again needs the network for its first scan.
 - More languages for Tesseract.
 - Taking a photo with the camera.

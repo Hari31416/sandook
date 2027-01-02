@@ -227,7 +227,7 @@ After a change, build again and press "Check for update". Sandook compares the c
 | `icon`            | No     | An SVG or PNG, at most 256 KB. Without one, Sandook draws a label from the `id`                                                           |
 | `collections`     | No     | The data you keep, see [Records](#records)                                                                                                |
 | `actions`         | No     | What other apps can send you, see [Actions](#actions)                                                                                     |
-| `permissions`     | No     | Only `search.all` does something today. The `ai.*` ones are for a later milestone                                                         |
+| `permissions`     | No     | `search.all` to search all apps, and `ai.ocr` to [read text from files](#read-text-from-files). `ai.embed` and `ai.generate` do nothing yet                                                         |
 | `network`         | No     | The hosts you contact, see [Network](#network)                                                                                            |
 | `frame`           | No     | `clipboardWrite` to copy to the clipboard, `isolated` for multi-threaded WASM                                                             |
 
@@ -316,14 +316,33 @@ Content larger than 1 MB goes in a file, at most 200 MB each. A file never chang
 - `files.export` saves a copy outside Sandook. Normal downloads are blocked.
 - `files.remove` ends your access. The file itself stays, since another app might use it.
 
-Your plugin only sees files it created, files the user picked for it, and files an action gave it. Records can arrive before the file does, so check `here` in the file's info and show something like "still on your other device" when it is false.
+Your plugin only sees files it created, files the user picked for it, and files an action gave it. Records can arrive before the file does, so check `here` in the file's info and show something like "still on your other device" when it is false. `files.watch` calls you when the content arrives, and when your plugin gains or loses a file.
+
+## Read text from files
+
+`sdk.ai.ocr` reads the text in a PDF or an image that your plugin can reach. It runs on the user's device. Add `"permissions": ["ai.ocr"]` to the manifest, or the call fails with `denied`.
+
+```ts
+if (!sdk.ai) throw new Error('Please update Sandook to read text from files.');
+const { pages } = await sdk.ai.ocr(fileId, {
+  signal: controller.signal,
+  onProgress: (done, total) => showProgress(done, total),
+});
+const text = pages.map((page) => page.markdown).join('\n\n');
+```
+
+- **The user picks the model.** If there is none yet, Sandook asks the user to download one, and your call waits. It fails with `cancelled` if they close the dialog.
+- **Look at `source` for each page.** `failed` means this page could not be read, so tell the user which one. A blank page has empty `markdown`.
+- **Keep the text in a record.** Reading takes seconds for each page, and another model can give a slightly different text.
+- **Let the user cancel**, by passing a `signal`. A file can have at most 500 pages.
+- **Older versions of Sandook** have no `sdk.ai`, so check for it if the rest of your plugin works without it.
 
 ## Actions
 
 An action lets other apps send you text or files. Declare the types it `accepts`, such as `text/plain` or `image/*`, and handle it in the logic entry. An item is either text or a file, and a type such as `text/plain` can come as both.
 
 - Write your records in one `batch` at the end, since a failed action is not repeated.
-- For long work, call `ctx.progress(done, total)` and stop when `ctx.signal` is aborted. An action has 5 minutes.
+- For long work, call `ctx.progress(done, total)` and stop when `ctx.signal` is aborted. An action has 5 minutes. Time spent waiting for `sdk.ai` does not count.
 - Return `items` to give something back to the sender, and `open` to take the user to a route in your plugin.
 
 To send something yourself, call `sdk.actions.send(items)`. The user picks the target, so you do not need a permission. It gives `undefined` if they cancel.

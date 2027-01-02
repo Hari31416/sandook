@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     root: decodeURIComponent(new URL('.', import.meta.url).pathname),
     include: ['**/*.models.ts'],
+    // Each file has a browser of its own. At most 6 cores in all.
+    maxWorkers: 3,
     testTimeout: 60_000,
     hookTimeout: 180_000,
   },

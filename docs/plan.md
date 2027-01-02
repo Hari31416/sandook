@@ -1,6 +1,6 @@
 # Sandook: plan
 
-Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. [Milestone 2](milestone-2.md) is done too. [Milestone 3](milestone-3.md) is being built.
+Status: agreed, 2026-12-31. Milestone 0 and [milestone 1](milestone-1.md) are done. [Milestone 2](milestone-2.md) and [milestone 3](milestone-3.md) are done too, except that milestone 3 has not been tried on an 8 GB machine.
 
 Sandook (संदूक) is a trunk where a household keeps its things.
 
@@ -155,7 +155,7 @@ From the OCR and LLM spike, on an M4 Pro with 24 GB:
 - Track what each model costs in memory, and unload before loading when the budget is short.
 - Indra is out. Its licence also covers the text it produces, so a note made from a scan would fall under it. Milestone 3 ships Tesseract as the default and OCRia-nano as an optional download.
 
-Not tested yet: an 8 GB machine and long-run leaks. Both belong in milestone 3.
+Twenty scans in a row do not leak memory with either model, which `make test-models` checks. Not tested yet: an 8 GB machine.
 
 ## Stack
 

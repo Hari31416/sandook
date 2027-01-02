@@ -496,7 +496,7 @@ Records arrive first, so an app can see a file with `here: false` before its con
 - The whole file is checked against its SHA-256 before it joins the store. If it does not match, or runs past the size in its record, it is thrown away and asked for once more. After that the shell reports it.
 - Unfinished content is deleted once no record refers to it.
 
-An app is not told when content arrives: `watch` covers records, and the record has not changed. Scan is the first app that needs this, so milestone 3 adds [`files.watch`](#files).
+An app is not told when content arrives: `watch` covers records, and the record has not changed. An app that needs to know uses [`files.watch`](#files), as Scan does.
 
 ### Sync file
 
@@ -693,6 +693,7 @@ The OCRia licence does not allow work for an organisation with more than $2M in 
 - **One page at a time.** Pages are read in turn and each result leaves the worker at once, so a long file does not fill its memory.
 - **Crashes.** If the worker dies or runs out of memory, that page is marked `failed` and the next one starts in a new worker. Two in a row end the job with `internal`.
 - **Tabs.** Each tab has its own workers. A tab holds a Web Lock while it has a model in memory, so two tabs do not load two. A tab that waits tells the others, and the one with the lock lets go as soon as it has no job.
+- **Without a network.** The code that reads files comes from the shell's address with the first model download, and stays in memory while the tab is open. So reading works offline after that, also when the model has been unloaded. If the shell is opened again later, the code is fetched at the first read, and that read fails with `network` when offline. The service worker of milestone 4 removes this limit.
 - **A hidden tab** goes on, but the browser may slow it down.
 
 ### What the shell calls
