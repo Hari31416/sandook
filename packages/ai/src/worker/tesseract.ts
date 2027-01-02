@@ -1,7 +1,6 @@
 // Tesseract, called directly. `tesseract.js` would start a worker of its own and keep the language
 // files in IndexedDB.
 import createTesseract from 'tesseract.js-core/tesseract-core-simd-lstm.js';
-import wasmUrl from 'tesseract.js-core/tesseract-core-simd-lstm.wasm?url';
 import { eraseGrid, type Grey } from './rules.js';
 import { readWords, type Word } from './tesseract-words.js';
 
@@ -46,7 +45,10 @@ function pgm({ pixels, width, height }: Grey): Uint8Array {
   return bytes;
 }
 
-export async function loadTesseract(languages: Map<string, Uint8Array>): Promise<Tesseract> {
+export async function loadTesseract(
+  languages: Map<string, Uint8Array>,
+  wasmUrl: string,
+): Promise<Tesseract> {
   const core = await createTesseract({
     locateFile: () => wasmUrl,
     TesseractProgress: () => {},

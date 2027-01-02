@@ -1,17 +1,19 @@
-import type { Reply, Request } from '../protocol.js';
+import type { Reply, Request, Setup } from '../protocol.js';
 import { createReader, openFile, Unreadable, type OpenFile, type Reader } from './reader.js';
 
 const scope = globalThis as unknown as {
-  onmessage: ((event: MessageEvent<Request>) => void) | null;
+  onmessage: ((event: MessageEvent<Request | Setup>) => void) | null;
   postMessage(message: Reply): void;
 };
 
+let setup: Setup | undefined;
 let reader: Reader | undefined;
 let file: OpenFile | undefined;
 
 async function answer(request: Request): Promise<Reply> {
   if (request.type === 'load') {
-    reader = await createReader(request.model, request.files);
+    if (!setup) throw new Error('not set up');
+    reader = await createReader(request.model, request.files, setup);
     return { type: 'loaded' };
   }
   if (!reader) throw new Error('no model is loaded');
@@ -31,6 +33,10 @@ async function answer(request: Request): Promise<Reply> {
 }
 
 scope.onmessage = ({ data }) => {
+  if (data.type === 'setup') {
+    setup = data;
+    return;
+  }
   answer(data).then(
     (reply) => scope.postMessage(reply),
     (error: unknown) =>

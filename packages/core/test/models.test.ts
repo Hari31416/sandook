@@ -49,6 +49,7 @@ function setup(specs = [small, large]) {
   const inits: RequestInit[] = [];
   const answers: ((url: string, init: RequestInit) => Promise<Response> | Response)[] = [];
   on.env.models = specs;
+  on.env.spawn = () => Promise.reject(new Error('no job runs here'));
   on.env.fetch = async (url, init) => {
     requests.push(url.replace(HOST, ''));
     inits.push(init);

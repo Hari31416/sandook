@@ -181,6 +181,7 @@ export async function composeCore(
     changed: manager.emitInAllTabs,
     loaded: runtime.loaded,
     unload: runtime.unload,
+    prepare: async () => env.spawn ?? (await import('@sandook/ai/worker')).prepare(),
   });
   const ai = createAi({
     allowed: (app) => registry.find(app)?.permissions.includes('ai.ocr') ?? false,

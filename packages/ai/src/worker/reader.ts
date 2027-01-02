@@ -8,8 +8,7 @@ import init, {
   type OcriaNanoRecognizer,
   type ParsedPage,
 } from '@llamaindex/liteparse-wasm';
-import liteparseUrl from '@llamaindex/liteparse-wasm/liteparse_wasm_bg.wasm?url';
-import type { OcrPage } from '../protocol.js';
+import type { OcrPage, Setup } from '../protocol.js';
 import { sidewaysBy } from './sideways.js';
 import { loadTesseract, type Tesseract } from './tesseract.js';
 
@@ -223,10 +222,14 @@ function loadOcria(files: Map<string, Uint8Array>): OcriaNano {
   });
 }
 
-export async function createReader(model: string, files: Map<string, Blob>): Promise<Reader> {
-  const [bytes] = await Promise.all([bytesOf(files), init({ module_or_path: liteparseUrl })]);
+export async function createReader(
+  model: string,
+  files: Map<string, Blob>,
+  { liteparse, tesseract: tesseractUrl }: Setup,
+): Promise<Reader> {
+  const [bytes] = await Promise.all([bytesOf(files), init({ module_or_path: liteparse })]);
   if (model === 'tesseract') {
-    const tesseract = await loadTesseract(bytes);
+    const tesseract = await loadTesseract(bytes, tesseractUrl);
     return pageReader(tesseractPages(tesseract), bytes.has('hin.traineddata'));
   }
   if (model === 'ocria-nano') return pageReader(ocriaPages(loadOcria(bytes)), true);

@@ -8,6 +8,13 @@ export interface OcrPage {
   source: PageSource;
 }
 
+/** The first message, which has no reply: where the WASM files are. */
+export interface Setup {
+  type: 'setup';
+  liteparse: string;
+  tesseract: string;
+}
+
 export type Request =
   | { type: 'load'; model: string; files: Map<string, Blob> }
   | { type: 'open'; file: Blob }

@@ -6,7 +6,7 @@ export const shown = (locator: Locator) => locator.waitFor();
 
 export async function goTo(
   page: Page,
-  name: 'Appearance' | 'Sync' | 'Storage' | 'Backup' | 'Websites' | 'Plugins',
+  name: 'Appearance' | 'Sync' | 'Storage' | 'Models' | 'Backup' | 'Websites' | 'Plugins',
 ) {
   await page
     .getByRole('navigation', { name: 'Primary' })
@@ -130,12 +130,12 @@ export async function restore(page: Page, file: string, mode: 'Merge' | 'Replace
   await shown(page.getByText(/^The (backup|sync file) has (been merged|replaced)/));
 }
 
-/** The "Data by app" rows in the storage settings, without the file tools, which have no records. */
+/** The "Data by app" rows in the storage settings, without the built-in apps these tests leave alone. */
 export async function storedData(page: Page): Promise<string[]> {
   await goTo(page, 'Storage');
   const section = page.getByRole('region', { name: 'Data by app' });
   await shown(section);
   return (await section.getByRole('listitem').allTextContents())
     .map((text) => text.replace(/ \([\d.]+ \w+\).*|Clear data$/, ''))
-    .filter((text) => !/^(PDF|Image) tools/.test(text));
+    .filter((text) => !/^(PDF tools|Image tools|Scan)/.test(text));
 }

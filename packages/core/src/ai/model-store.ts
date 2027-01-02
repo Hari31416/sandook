@@ -41,6 +41,8 @@ export interface ModelStoreOptions {
   changed(...topics: CoreTopic[]): void;
   /** What is in memory in this tab. */
   loaded(): string | undefined;
+  /** Fetches the code that runs models, so that it is here when the network is not. */
+  prepare(): Promise<unknown>;
   /** Its files are about to go. */
   unload(model: string): void;
 }
@@ -208,7 +210,10 @@ export function createModelStore(options: ModelStoreOptions): ModelStore {
         ...(accepted !== undefined && { accepted }),
       })),
     );
+    // A failure shows up when the model is used, which tries again.
+    const code = options.prepare().catch((error: unknown) => console.error(error));
     await fetchAll(files, signal, onProgress);
+    await code;
     signal.throwIfAborted();
     await edit(spec.id, (kept) => ({
       ...kept,
