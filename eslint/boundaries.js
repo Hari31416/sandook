@@ -42,6 +42,12 @@ function refusal(file, specifier, lazy) {
   ) {
     return 'Only packages/sync may use Trystero.';
   }
+  if (
+    /^(@llamaindex\/liteparse-wasm|tesseract\.js(-core)?)($|\/)/.test(specifier) &&
+    !(from.group === 'packages' && from.name === 'ai')
+  ) {
+    return 'Only packages/ai may use the OCR libraries.';
+  }
   if (from.group === 'packages' && from.name === 'core' && /^react(-dom)?($|\/)/.test(specifier)) {
     return 'packages/core has no React.';
   }
@@ -58,8 +64,11 @@ function refusal(file, specifier, lazy) {
   }
 
   if (from.group === 'packages') {
-    if (from.name === 'sync' && target.group === 'packages' && target.name === 'core') {
-      return 'packages/sync has no storage. Core implements its SyncStore.';
+    if (target.group === 'packages' && target.name === 'core') {
+      if (from.name === 'sync') {
+        return 'packages/sync has no storage. Core implements its SyncStore.';
+      }
+      if (from.name === 'ai') return 'packages/ai has no storage. Core hands it the model files.';
     }
     return target.group === 'apps' || target.group === 'plugins'
       ? 'packages/ must not import from apps/ or plugins/.'

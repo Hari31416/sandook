@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 # Where to deploy. Copy .env.example to .env.
 -include .env
-.PHONY: help setup dev run build deploy deploy-habits format format-check lint typecheck test test-browser test-e2e check hooks pre-commit
+.PHONY: help setup dev run build deploy deploy-habits format format-check lint typecheck test test-browser test-e2e test-models check hooks pre-commit
 
 help: ## Show the targets
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -47,6 +47,9 @@ test-browser: ## Run the browser tests on the installed Chrome
 
 test-e2e: ## Run the end-to-end tests of the built shell on the installed Chrome
 	pnpm exec vitest run --config tests/e2e/vitest.config.ts
+
+test-models: ## Run the real OCR models in the installed Chrome (downloads 60 MB once)
+	pnpm exec vitest run --config tests/models/vitest.config.ts
 
 check: ## Format check, lint, type-check, then test, on at most 6 cores
 	$(MAKE) -j3 format-check lint typecheck

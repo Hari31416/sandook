@@ -268,6 +268,18 @@ importers:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)
 
+  packages/ai:
+    dependencies:
+      '@llamaindex/liteparse-wasm':
+        specifier: 2.26.0
+        version: 2.26.0
+      '@sandook/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      tesseract.js-core:
+        specifier: 7.0.0
+        version: 7.0.0
+
   packages/core:
     dependencies:
       '@noble/hashes':
@@ -497,6 +509,10 @@ packages:
 
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
+
+  '@llamaindex/liteparse-wasm@2.26.0':
+    resolution: {integrity: sha512-Zg3MZtDjqrQ1fTlEISyFRL/c68F9rY5nGpJG1tHT8vPFyM8YwcuGWyvfcLhJ+JMGplVh03UV4jRgOuZlNHHyoQ==}
+    engines: {node: '>=18.0.0'}
 
   '@noble/hashes@2.5.1':
     resolution: {integrity: sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==}
@@ -1777,6 +1793,9 @@ packages:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
 
+  tesseract.js-core@7.0.0:
+    resolution: {integrity: sha512-WnNH518NzmbSq9zgTPeoF8c+xmilS8rFIl1YKbk/ptuuc7p6cLNELNuPAzcmsYw450ca6bLa8j3t0VAtq435Vw==}
+
   tinybench@6.2.6:
     resolution: {integrity: sha512-0VTuwLCnhglnPcrN1N4QAE2OIjYP25YJy6/o5YEYG6I9vrJ+z60WX4tLgozOyxo4M5P0XwLO/SnwPfH+mlR/Yg==}
     engines: {node: '>=20.0.0'}
@@ -2121,6 +2140,8 @@ snapshots:
       keyv: 5.6.0
 
   '@keyv/serialize@1.1.1': {}
+
+  '@llamaindex/liteparse-wasm@2.26.0': {}
 
   '@noble/hashes@2.5.1': {}
 
@@ -3262,6 +3283,8 @@ snapshots:
   tailwindcss@4.3.5: {}
 
   tapable@2.3.6: {}
+
+  tesseract.js-core@7.0.0: {}
 
   tinybench@6.2.6: {}
 

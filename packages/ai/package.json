@@ -1,0 +1,21 @@
+{
+  "name": "@sandook/ai",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./models": "./src/models.ts",
+    "./worker": "./src/worker/spawn.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@llamaindex/liteparse-wasm": "2.26.0",
+    "@sandook/sdk": "workspace:*",
+    "tesseract.js-core": "7.0.0"
+  }
+}
