@@ -24,7 +24,8 @@ export type PendingHookDialog =
       PickedFile[]
     >
   | PendingEntry<'saveFile', { name: string; data: Blob }, void>
-  | PendingEntry<'allowMoreStorage', { app: AppKey; usedBytes: number }, boolean>;
+  | PendingEntry<'allowMoreStorage', { app: AppKey; usedBytes: number }, boolean>
+  | PendingEntry<'needModel', { app: AppKey }, boolean>;
 
 export interface ShellHooksController {
   hooks: ShellHooks;
@@ -54,7 +55,9 @@ export function createShellHooksController(
       | Omit<Extract<PendingHookDialog, { kind: 'chooseAction' }>, 'id' | 'resolve'>
       | Omit<Extract<PendingHookDialog, { kind: 'pickFiles' }>, 'id' | 'resolve'>
       | Omit<Extract<PendingHookDialog, { kind: 'saveFile' }>, 'id' | 'resolve'>
-      | Omit<Extract<PendingHookDialog, { kind: 'allowMoreStorage' }>, 'id' | 'resolve'>,
+      | Omit<Extract<PendingHookDialog, { kind: 'allowMoreStorage' }>, 'id' | 'resolve'>
+      | Omit<Extract<PendingHookDialog, { kind: 'needModel' }>, 'id' | 'resolve'>,
+    signal?: AbortSignal,
   ): Promise<R> {
     return new Promise<R>((resolve) => {
       const pending = {
@@ -64,6 +67,7 @@ export function createShellHooksController(
       } as PendingHookDialog;
       queue = [...queue, pending];
       notify();
+      signal?.addEventListener('abort', () => resolvePending(pending.id, pending.cancelValue));
     });
   }
 
@@ -122,6 +126,14 @@ export function createShellHooksController(
     return { signal: controller.signal, onProgress, onSettled };
   }
 
+  function resolvePending(id: string, value: unknown) {
+    const item = queue.find((q) => q.id === id);
+    if (!item) return;
+    queue = queue.filter((q) => q.id !== id);
+    notify();
+    (item.resolve as (v: unknown) => void)(value);
+  }
+
   const hooks: ShellHooks = {
     chooseAction: (request) =>
       enqueue({
@@ -153,6 +165,7 @@ export function createShellHooksController(
         usedBytes: request.usedBytes,
         cancelValue: false,
       }),
+    needModel: ({ app, signal }) => enqueue({ kind: 'needModel', app, cancelValue: false }, signal),
     route: {
       current: (app) => router.appCurrent(app),
       go: (app, path) => router.appGo(app, path),
@@ -173,13 +186,7 @@ export function createShellHooksController(
         listeners.delete(fn);
       };
     },
-    resolvePending(id, value) {
-      const item = queue.find((q) => q.id === id);
-      if (!item) return;
-      queue = queue.filter((q) => q.id !== id);
-      notify();
-      (item.resolve as (v: unknown) => void)(value);
-    },
+    resolvePending,
     startActionRun: createProgressTracker,
     dismissProgress(id) {
       progressList = progressList.filter((entry) => entry.id !== id);

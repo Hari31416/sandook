@@ -14,6 +14,7 @@ import { createBridge, type Bridge } from './bridge.js';
 import { openFrame, type SandboxedFrame } from './frame-host.js';
 import type { Job, JobReply } from './frame/messages.js';
 import type { Limiter } from './limiter.js';
+import { pausableTimer, type Clock } from './pausable-timer.js';
 import { actionResult, checkValue } from './validate.js';
 
 const ACTION_TIMEOUT_MS = 5 * 60_000;
@@ -34,10 +35,27 @@ export interface Running<T> {
   kill(): void;
 }
 
+/** Waiting for a model is not the plugin's time. */
+function untimed(sdk: Sdk, clock: Clock): Sdk {
+  return {
+    ...sdk,
+    ai: {
+      ocr: async (fileId, options) => {
+        clock.pause();
+        try {
+          return await sdk.ai.ocr(fileId, options);
+        } finally {
+          clock.resume();
+        }
+      },
+    },
+  };
+}
+
 function start<T>(
   options: LogicOptions & {
     job: Job;
-    bridge?: (port: MessagePort) => Bridge;
+    bridge?: (port: MessagePort, clock: Clock) => Bridge;
     parse: (value: unknown) => T;
     timeoutMs: number;
   } & RunOptions,
@@ -52,9 +70,8 @@ function start<T>(
     let grace: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
 
-    const timer = setTimeout(
-      () => settle({ error: new SdkError('cancelled', 'The plugin took too long.') }),
-      options.timeoutMs,
+    const clock = pausableTimer(options.timeoutMs, () =>
+      settle({ error: new SdkError('cancelled', 'The plugin took too long.') }),
     );
     const cancelled = () => new SdkError('cancelled');
     const onAbort = () => {
@@ -65,7 +82,7 @@ function start<T>(
     settle = (outcome) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      clock.stop();
       clearTimeout(grace);
       signal?.removeEventListener('abort', onAbort);
       control.port1.close();
@@ -111,7 +128,7 @@ function start<T>(
         const ports = [control.port2];
         if (options.bridge) {
           const channel = new MessageChannel();
-          bridge = options.bridge(channel.port1);
+          bridge = options.bridge(channel.port1, clock);
           ports.push(channel.port2);
         }
         opened.post({ type: 'sandook:init', mode: 'logic', code: options.code }, ports);
@@ -139,7 +156,13 @@ export function runAction(
   return start({
     ...options,
     job: { type: 'run', action, items },
-    bridge: (port) => createBridge({ sdk, port, permissions, ...(limiter && { limiter }) }),
+    bridge: (port, clock) =>
+      createBridge({
+        sdk: untimed(sdk, clock),
+        port,
+        permissions,
+        ...(limiter && { limiter }),
+      }),
     parse: actionResult,
     timeoutMs: options.timeoutMs ?? ACTION_TIMEOUT_MS,
   });

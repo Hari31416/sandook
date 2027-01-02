@@ -91,6 +91,7 @@ export interface Sdk {
   };
   theme: { watch(fn: (tokens: Record<string, string>) => void): Stop };
   net: Net;
+  ai: Ai;
 }
 
 export interface Net {
@@ -192,6 +193,11 @@ export interface Files {
   remove(id: string): Promise<void>;
   /** Opens the shell's picker. The app gains access to what the user picks. */
   pick(options?: { accept?: string[]; multiple?: boolean }): Promise<FileInfo[]>;
+  /**
+   * Called with the files that this app gained, lost or renamed, or whose content arrived from
+   * another device.
+   */
+  watch(fn: (changedIds: string[]) => void): Stop;
   /** Saves a copy outside Sandook through the shell's dialog. */
   export(id: string): Promise<void>;
 }
@@ -227,15 +233,32 @@ export interface ActionResult {
   open?: string;
 }
 
-/** Draft until milestone 3. Not part of `Sdk` yet. */
+/** Runs on the device, with the model the user picked. Undefined in a Sandook too old to have it. */
 export interface Ai {
-  ocr(
-    fileId: string,
-    options?: { signal?: AbortSignal },
-  ): Promise<{ pages: { markdown: string }[] }>;
-  embed(texts: string[]): Promise<Float32Array[]>;
-  generate(
-    messages: { role: 'system' | 'user' | 'assistant'; text: string }[],
-    options?: { signal?: AbortSignal; onText?: (delta: string) => void },
-  ): Promise<{ text: string }>;
+  /**
+   * Reads the text of a PDF or a picture. Needs the `ai.ocr` permission. Without a model, the shell
+   * asks the user to download one, and the call fails with `cancelled` if they close that dialog.
+   * Keep the text: another model, or a later version of this one, can read a page differently.
+   */
+  ocr(fileId: string, options?: OcrOptions): Promise<OcrResult>;
+}
+
+export interface OcrOptions {
+  signal?: AbortSignal;
+  /** Counts pages. */
+  onProgress?: (done: number, total: number) => void;
+}
+
+export interface OcrResult {
+  /** In order, one for each page of the file. */
+  pages: OcrPage[];
+  /** A name to show. */
+  model: string;
+}
+
+export interface OcrPage {
+  /** Empty for a blank page. */
+  markdown: string;
+  /** `text` was taken from the PDF itself. A `failed` page could not be read. */
+  source: 'text' | 'ocr' | 'failed';
 }

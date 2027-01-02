@@ -13,6 +13,8 @@ export interface ModelPart {
   name: string;
   /** The model does not run without it. */
   required: boolean;
+  /** Ticked for the user at first. */
+  suggested?: boolean;
   files: ModelFile[];
 }
 
@@ -73,6 +75,7 @@ export const MODELS: readonly ModelSpec[] = [
         id: 'hin',
         name: 'Hindi',
         required: false,
+        suggested: true,
         files: [
           file(
             TESSDATA,

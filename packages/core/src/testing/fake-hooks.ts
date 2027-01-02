@@ -9,6 +9,7 @@ export function fakeShellHooks(overrides: Partial<ShellHooks> = {}): ShellHooks 
     pickFiles: async () => [],
     saveFile: async () => undefined,
     allowMoreStorage: async () => false,
+    needModel: async () => false,
     route: {
       current: (app) => paths.get(app) ?? '/',
       go: (app, path) => {

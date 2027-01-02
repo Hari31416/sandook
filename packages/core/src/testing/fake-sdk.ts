@@ -1,5 +1,6 @@
 import {
   SdkError,
+  type Ai,
   type FileInfo,
   type Json,
   type PutOptions,
@@ -10,6 +11,7 @@ import {
 } from '@sandook/sdk';
 import { clockTime, nextClock } from '../clock.js';
 import type { AppInfo, Core, ShellHooks, StoredFile } from '../core.js';
+import { watchFiles } from '../files/watch-files.js';
 import { createNet } from '../net.js';
 import { maxClock, type BothState, type Version } from '../merge/state.js';
 import { liveVersions, type LiveVersion } from '../merge/view.js';
@@ -39,6 +41,7 @@ export function fakeSdk(
   store: FakeStore,
   core: Core,
   shell: ShellHooks,
+  ai: (app: string) => Ai,
 ): Sdk {
   const watchers = new Set<{ collection: string; fn: (ids: string[]) => void }>();
   const find = (collection: string, id: string) =>
@@ -209,12 +212,15 @@ export function fakeSdk(
     return found;
   };
 
+  const list = async () => mine().map(fileInfo);
+
   return {
     records,
     files: {
       create: async (data, { name }) => {
         const info = await core.files.add(new File([data], name, { type: data.type }));
         store.files.find((f) => f.id === info.id)?.apps.push(app);
+        store.changed('files');
         return info;
       },
       info: async (id) => {
@@ -222,7 +228,9 @@ export function fakeSdk(
         return found && fileInfo(found);
       },
       read: async (id) => core.files.read(reach(id).id),
-      list: async () => mine().map(fileInfo),
+      list,
+      watch: (fn) =>
+        watchFiles(list, (changed) => core.watch((topic) => topic === 'files' && changed()), fn),
       remove: async (id) => {
         const found = reach(id);
         found.apps.splice(found.apps.indexOf(app), 1);
@@ -239,6 +247,7 @@ export function fakeSdk(
           if (!found.apps.includes(app)) found.apps.push(app);
           infos.push(fileInfo(found));
         }
+        store.changed('files');
         return infos;
       },
       export: async (id) => {
@@ -270,5 +279,6 @@ export function fakeSdk(
     },
     theme: shell.theme,
     net: createNet({ allowed: () => manifest.network }),
+    ai: ai(app),
   };
 }

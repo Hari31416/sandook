@@ -54,6 +54,7 @@ function wrapSdk(raw: Sdk): Sdk {
     route: raw.route,
     theme: raw.theme,
     net: raw.net,
+    ai: raw.ai,
   };
 }
 

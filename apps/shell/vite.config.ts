@@ -41,6 +41,8 @@ export default defineConfig({
     port: 5173,
     strictPort: false,
   },
+  // The OCR worker loads its own modules.
+  worker: { format: 'es' },
   build: {
     target: 'es2022',
     outDir: 'dist',

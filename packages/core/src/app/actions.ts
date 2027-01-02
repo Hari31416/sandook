@@ -3,12 +3,15 @@ import {
   matchesMime,
   SdkError,
   type ActionResult,
+  type Ai,
   type Item,
   type LogicEntry,
   type Sdk,
+  type Stop,
 } from '@sandook/sdk';
 import type { AppInfo, AppKey, Core, RunOptions, ShellHooks } from '../core.js';
 import type { FilesModule } from '../files/files.js';
+import { watchFiles } from '../files/watch-files.js';
 import { own } from '../json.js';
 import { createNet } from '../net.js';
 import type { Fetch } from '../plugins/download.js';
@@ -21,6 +24,9 @@ export interface ActionsOptions {
   list(): Promise<AppInfo[]>;
   store: Pick<RecordStore, 'records' | 'search'>;
   files: Pick<FilesModule, 'bound' | 'grant'>;
+  ai(app: AppKey): Ai;
+  /** Calls its argument after any change to files. */
+  onFiles(fn: () => void): Stop;
   plugins: Pick<Plugins, 'runAction'>;
   shell: ShellHooks;
   fetch?: Fetch | undefined;
@@ -142,9 +148,10 @@ export function createActions(options: ActionsOptions): Actions {
   function sdk(app: AppKey): Sdk {
     const found = sdks.get(app);
     if (found) return found;
+    const bound = files.bound(app);
     const made: Sdk = {
       records: store.records(app),
-      files: files.bound(app),
+      files: { ...bound, watch: (fn) => watchFiles(bound.list, options.onFiles, fn) },
       actions: { send: (items) => send(app, items) },
       search: {
         query: async (text, { limit, all = false } = {}) => {
@@ -164,6 +171,7 @@ export function createActions(options: ActionsOptions): Actions {
       },
       theme: shell.theme,
       net: createNet({ allowed: () => apps.find(app)?.manifest.network, fetch: options.fetch }),
+      ai: options.ai(app),
     };
     sdks.set(app, made);
     return made;

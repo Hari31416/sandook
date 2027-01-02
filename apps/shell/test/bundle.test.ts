@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +76,14 @@ describe('shell production build', () => {
       expect(entryContent).not.toContain('Search apps and records...');
       expect(entryContent).not.toContain('DialogOverlay');
       expect(entryContent).not.toContain('data-radix-dialog');
+
+      // The OCR code is a worker of its own, which nothing loads before the first job.
+      const worker = jsFiles.find((name) => /^worker-/.test(name));
+      expect(worker).toBeDefined();
+      expect(indexHtml).not.toContain(worker);
+      expect(entryContent).not.toContain('liteparse');
+      // Cloudflare takes files up to 25 MB.
+      for (const file of files) expect(statSync(file).size, file).toBeLessThan(25 * 1024 * 1024);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

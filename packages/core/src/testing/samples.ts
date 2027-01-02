@@ -1,4 +1,4 @@
-import type { Category, Json, Manifest } from '@sandook/sdk';
+import type { Category, Json, Manifest, OcrPage } from '@sandook/sdk';
 import type { BothState } from '../merge/state.js';
 import type { AppInfo, Conflict, HeldRecord, StoredFile } from '../core.js';
 
@@ -46,7 +46,7 @@ const apps: AppInfo[] = [
       description: 'Short written entries',
       category: 'writing',
       entry: { ui: 'ui.js', logic: 'logic.js' },
-      permissions: ['search.all'],
+      permissions: ['search.all', 'ai.ocr'],
       collections: {
         entries: titled('/entry/{id}', 'latest-per-field'),
         drafts: titled('/draft/{id}', 'keep-both'),
@@ -165,3 +165,16 @@ export function manyApps(): AppInfo[] {
 export function sampleData() {
   return structuredClone({ apps, records, files, conflicts, held, now });
 }
+
+/** What a small scan gives: a title, a table and a page that failed. */
+export const samplePages = (): OcrPage[] => [
+  {
+    markdown: '# Northwind Lantern Supply\n\nInvoice number: SD-4821\n\nPayment is due in 30 days.',
+    source: 'ocr',
+  },
+  {
+    markdown: '| Item | Price |\n|---|---|\n| Brass lantern | 1050 |\n| Oil can | 640 |',
+    source: 'ocr',
+  },
+  { markdown: '', source: 'failed' },
+];

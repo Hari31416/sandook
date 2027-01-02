@@ -51,6 +51,11 @@ export interface ShellHooks {
   saveFile(file: { name: string; data: Blob }): Promise<void>;
   /** A plugin reached its storage limit. True lets it keep writing. */
   allowMoreStorage(request: { app: AppKey; usedBytes: number }): Promise<boolean>;
+  /**
+   * An app needs a model and none is ready. Resolves to true once one is, or to false if the user
+   * closed the dialog. `signal` aborts when no app waits for it any more.
+   */
+  needModel(request: { app: AppKey; task: ModelTask; signal: AbortSignal }): Promise<boolean>;
   route: {
     current(app: AppKey): string;
     /** Also used to follow the `open` route an action returns. */
@@ -256,7 +261,7 @@ export interface ModelInfo {
   licence: { name: string; url: string; accept?: string };
   source: string;
   /** Such as languages. The model does not run without the required ones. */
-  parts: { id: string; name: string; bytes: number; required: boolean }[];
+  parts: { id: string; name: string; bytes: number; required: boolean; suggested?: boolean }[];
 }
 
 export interface ModelState extends ModelInfo {

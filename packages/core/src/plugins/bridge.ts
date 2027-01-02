@@ -17,7 +17,7 @@ export interface BridgeOptions {
 }
 
 export interface Bridge {
-  /** Closes the port, ends every watch and drops the calls that have not started. */
+  /** Closes the port, ends every watch, aborts long calls and drops the calls that have not started. */
   close(): void;
 }
 
@@ -25,13 +25,19 @@ interface Method {
   /** The most arguments it takes. */
   arity: number;
   /** Validates now, and returns the call to make when a slot is free. */
-  prepare(args: unknown[]): () => Promise<unknown>;
+  prepare(args: unknown[]): (call: Call) => Promise<unknown>;
+}
+
+/** What a long call gets besides its arguments. */
+interface Call {
+  signal: AbortSignal;
+  onProgress(done: number, total: number): void;
 }
 
 type Watch = (args: unknown[], emit: (value: unknown) => void) => Stop;
 
 function methodsFor(sdk: Sdk, granted: ReadonlySet<Permission>): Map<string, Method> {
-  const { records, files, actions, search, route, net } = sdk;
+  const { records, files, actions, search, route, net, ai } = sdk;
   const method = (arity: number, prepare: Method['prepare']): Method => ({ arity, prepare });
   // A Map, so names such as "__proto__" or "toString" are simply unknown.
   return new Map<string, Method>([
@@ -156,6 +162,16 @@ function methodsFor(sdk: Sdk, granted: ReadonlySet<Permission>): Map<string, Met
         return () => net.fetch(url, options);
       }),
     ],
+    [
+      'ai.ocr',
+      method(1, ([i]) => {
+        const id = check.text(i);
+        if (!granted.has('ai.ocr')) {
+          throw new SdkError('denied', 'Reading files with AI needs the ai.ocr permission.');
+        }
+        return (call) => ai.ocr(id, call);
+      }),
+    ],
     ['route.current', method(0, () => () => route.current())],
     [
       'route.go',
@@ -177,6 +193,7 @@ function watchesFor(sdk: Sdk): Map<string, Watch> {
         return sdk.records.watch(check.text(args[0]), emit);
       },
     ],
+    ['files.watch', (args, emit) => (none(args), sdk.files.watch(emit))],
     ['route.watch', (args, emit) => (none(args), sdk.route.watch(emit))],
     ['theme.watch', (args, emit) => (none(args), sdk.theme.watch(emit))],
   ]);
@@ -192,6 +209,7 @@ export function createBridge({
   const methods = methodsFor(sdk, new Set(permissions));
   const watches = watchesFor(sdk);
   const stops = new Map<number, Stop>();
+  const calls = new Map<number, AbortController>();
   const owner = {};
   let closed = false;
 
@@ -213,15 +231,22 @@ export function createBridge({
       const method = typeof name === 'string' ? methods.get(name) : undefined;
       if (!method) throw new SdkError('unsupported', 'Unknown method.');
       if (!Array.isArray(args) || args.length > method.arity) check.invalid('Bad arguments.');
+      if (calls.has(id)) check.invalid('This ID is in use.');
       const run = method.prepare(args as unknown[]);
+      const stop = new AbortController();
+      const onProgress = (done: number, total: number) =>
+        post({ type: 'progress', id, done, total });
       const queued = limiter.add(owner, async () => {
         try {
-          post({ type: 'result', id, value: await run() });
+          post({ type: 'result', id, value: await run({ signal: stop.signal, onProgress }) });
         } catch (error) {
           fail(id, error);
+        } finally {
+          calls.delete(id);
         }
       });
       if (!queued) throw new SdkError('quota', 'Too many calls are waiting.');
+      calls.set(id, stop);
     } catch (error) {
       fail(id, error);
     }
@@ -259,6 +284,7 @@ export function createBridge({
     if (type === 'call') call(id as number, method, args);
     else if (type === 'watch') watch(id as number, method, args);
     else if (type === 'unwatch') stop(id as number);
+    else if (type === 'cancel') calls.get(id as number)?.abort();
   };
 
   return {
@@ -268,6 +294,7 @@ export function createBridge({
       port.onmessage = null;
       port.close();
       limiter.drop(owner);
+      calls.forEach((running) => running.abort());
       [...stops.keys()].forEach(stop);
     },
   };

@@ -1,4 +1,4 @@
-import { SdkError, type Permission, type Sdk } from '@sandook/sdk';
+import { SdkError, type OcrOptions, type OcrResult, type Permission, type Sdk } from '@sandook/sdk';
 import { connect, type HostMessage } from '@sandook/sdk/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createBridge, createLimiter, type Bridge } from '../../src/plugins/index.js';
@@ -160,6 +160,75 @@ describe('client over the bridge', () => {
     await settle();
     expect(seen).toEqual([['w1']]);
     expect(paths).toEqual(['/entry/w1']);
+  });
+});
+
+describe('long calls', () => {
+  /** An `Sdk` whose OCR goes on until the test, or an abort, ends it. */
+  async function reading() {
+    const sdk = await fakeSdk();
+    const jobs: { options: OcrOptions; finish(result: OcrResult): void }[] = [];
+    sdk.ai.ocr = (_id, options = {}) =>
+      new Promise((resolve, reject) => {
+        jobs.push({ options, finish: resolve });
+        options.signal?.addEventListener('abort', () => reject(new SdkError('cancelled')));
+      });
+    return { sdk, jobs };
+  }
+  const result: OcrResult = { pages: [{ markdown: 'Hi', source: 'ocr' }], model: 'A model' };
+
+  it('carry their progress and their result', async () => {
+    const { sdk, jobs } = await reading();
+    const progress: number[][] = [];
+    const call = client(sdk, ['ai.ocr']).ai.ocr('f', { onProgress: (...at) => progress.push(at) });
+    await settle();
+    jobs[0]?.options.onProgress?.(1, 2);
+    jobs[0]?.finish(result);
+    expect(await call).toEqual(result);
+    expect(progress).toEqual([[1, 2]]);
+  });
+
+  it('can be aborted, before and after they start', async () => {
+    const { sdk, jobs } = await reading();
+    const remote = client(sdk, ['ai.ocr']);
+    const stop = new AbortController();
+    const [first, second] = [remote.ai.ocr('f', { signal: stop.signal }), remote.ai.ocr('g')];
+    await settle();
+    stop.abort();
+    await expect(first).rejects.toMatchObject(rejected('cancelled'));
+    await expect(remote.ai.ocr('h', { signal: stop.signal })).rejects.toMatchObject(
+      rejected('cancelled'),
+    );
+    expect(jobs).toHaveLength(2);
+    expect(jobs[1]?.options.signal?.aborted).toBe(false);
+    jobs[1]?.finish(result);
+    expect(await second).toEqual(result);
+  });
+
+  it('end when the app closes', async () => {
+    const { sdk, jobs } = await reading();
+    const { bridge, call } = raw(sdk, ['ai.ocr']);
+    await call('ai.ocr', 'f');
+    expect(jobs[0]?.options.signal?.aborted).toBe(false);
+    bridge.close();
+    expect(jobs[0]?.options.signal?.aborted).toBe(true);
+  });
+
+  it('need the permission', async () => {
+    const { sdk, jobs } = await reading();
+    expect(await raw(sdk).call('ai.ocr', 'f')).toMatchObject(failed('denied'));
+    expect(jobs).toEqual([]);
+  });
+
+  it('cannot share an ID', async () => {
+    const { sdk, jobs } = await reading();
+    const { send } = raw(sdk, ['ai.ocr']);
+    await send({ type: 'call', id: 1, method: 'ai.ocr', args: ['f'] });
+    expect(await send({ type: 'call', id: 1, method: 'ai.ocr', args: ['g'] })).toMatchObject(
+      failed('invalid'),
+    );
+    await send({ type: 'cancel', id: 7 });
+    expect(jobs).toHaveLength(1);
   });
 });
 

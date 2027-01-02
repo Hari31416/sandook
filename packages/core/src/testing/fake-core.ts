@@ -1,4 +1,5 @@
 import { matchesMime, SdkError, type UiEntry } from '@sandook/sdk';
+import { createAi } from '../ai/ai.js';
 import type { ActionChoice, AppInfo, AppKey, Core, CoreTopic, ShellHooks } from '../core.js';
 import { fakeBackup } from './fake-backup.js';
 import type { FakeContext, FakeState } from './fake-context.js';
@@ -10,7 +11,7 @@ import { fakeSdk, type FakeStore } from './fake-sdk.js';
 import { fakeStorage } from './fake-storage.js';
 import { fakeSync } from './fake-sync.js';
 import { fakeWebsites } from './fake-websites.js';
-import { manyApps, sampleData } from './samples.js';
+import { manyApps, sampleData, samplePages } from './samples.js';
 
 export interface FakeCore extends Core {
   /** Changes the state and tells watchers to reload. */
@@ -38,6 +39,8 @@ export function createFakeCore(
     },
     models: { downloaded: {} },
     downloadMs: 0,
+    pages: samplePages(),
+    pageMs: 0,
     ...initial,
   };
   const sample = sampleData();
@@ -101,6 +104,28 @@ export function createFakeCore(
     changed,
   };
 
+  const ai = createAi({
+    allowed: (key) => app(key).manifest.permissions?.includes('ai.ocr') ?? false,
+    files: (key) => fakeSdk(app(key), store, core, shell, ai).files,
+    models: {
+      chosen: async () => {
+        const found = (await core.models.list()).find(({ chosen }) => chosen);
+        return found && { ...found, key: found.id, files: async () => new Map<string, Blob>() };
+      },
+    },
+    runtime: {
+      ocr: async ({ signal, onProgress }) => {
+        const { pages, pageMs } = state;
+        for (let done = 0; done <= pages.length; done++) {
+          if (signal?.aborted) throw new SdkError('cancelled');
+          onProgress?.(done, pages.length);
+          if (pageMs) await new Promise((resolve) => setTimeout(resolve, pageMs));
+        }
+        return structuredClone(pages);
+      },
+    },
+    shell,
+  });
   const { exportFile, ...backup } = fakeBackup(context);
   const core: FakeCore = {
     set(next) {
@@ -130,7 +155,7 @@ export function createFakeCore(
       },
       sdk: async (key) => {
         await gate();
-        return fakeSdk(app(key), store, core, shell);
+        return fakeSdk(app(key), store, core, shell, ai);
       },
       loadUi: async (key) => {
         await gate();

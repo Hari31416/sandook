@@ -24,6 +24,11 @@ const loadAllowMoreStorageDialog = async () => {
   return { default: mod.AllowMoreStorageDialog };
 };
 
+const loadNeedModelDialog = async () => {
+  const mod = await import('./model-dialog');
+  return { default: mod.NeedModelDialog };
+};
+
 export function HooksDialogs({
   core,
   apps,
@@ -40,6 +45,8 @@ export function HooksDialogs({
   const [PickFilesDialog, retryPickFiles] = useRetryableLazy(loadPickFilesDialog);
   const [SaveFileDialog, retrySaveFile] = useRetryableLazy(loadSaveFileDialog);
   const [AllowMoreStorageDialog, retryAllowStorage] = useRetryableLazy(loadAllowMoreStorageDialog);
+
+  const [NeedModelDialog, retryNeedModel] = useRetryableLazy(loadNeedModelDialog);
 
   useEffect(() => {
     const sync = () => {
@@ -67,6 +74,9 @@ export function HooksDialogs({
     } else if (active.kind === 'allowMoreStorage') {
       retryAllowStorage();
       controller.resolvePending(active.id, false);
+    } else if (active.kind === 'needModel') {
+      retryNeedModel();
+      controller.resolvePending(active.id, false);
     }
   };
 
@@ -76,6 +86,7 @@ export function HooksDialogs({
     else if (active.kind === 'pickFiles') retryPickFiles();
     else if (active.kind === 'saveFile') retrySaveFile();
     else if (active.kind === 'allowMoreStorage') retryAllowStorage();
+    else if (active.kind === 'needModel') retryNeedModel();
   };
 
   return (
@@ -130,6 +141,14 @@ export function HooksDialogs({
               appName={appName(active.app)}
               usedBytes={active.usedBytes}
               onDecision={(allow) => controller.resolvePending(active.id, allow)}
+            />
+          ) : null}
+
+          {active.kind === 'needModel' ? (
+            <NeedModelDialog
+              core={core}
+              appName={appName(active.app)}
+              onDecision={(ready) => controller.resolvePending(active.id, ready)}
             />
           ) : null}
         </LazySlot>

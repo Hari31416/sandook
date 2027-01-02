@@ -48,7 +48,8 @@ export interface FilesOptions {
 }
 
 export interface FilesModule {
-  bound(app: string): Files;
+  /** All but `watch`, which also needs the topics. */
+  bound(app: string): Omit<Files, 'watch'>;
   core: Core['files'];
   /** For files an action delivers or returns. */
   grant(app: string, ids: string[]): Promise<void>;

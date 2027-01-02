@@ -2,6 +2,7 @@
 import { createRuntime, MODELS, type ModelSpec, type ModelWorker } from '@sandook/ai';
 import { SdkError } from '@sandook/sdk';
 import { trysteroNetwork, type Network } from '@sandook/sync';
+import { createAi } from './ai/ai.js';
 import { createModelStore } from './ai/model-store.js';
 import { createTurn } from './ai/turn.js';
 import { createActions } from './app/actions.js';
@@ -121,6 +122,8 @@ export async function composeCore(
     list,
     store,
     files,
+    ai: (app) => ai(app),
+    onFiles: (fn) => topics.watch((topic) => topic === 'files' && fn()),
     plugins,
     shell,
     fetch: env.fetch,
@@ -178,6 +181,24 @@ export async function composeCore(
     changed: manager.emitInAllTabs,
     loaded: runtime.loaded,
     unload: runtime.unload,
+  });
+  const ai = createAi({
+    allowed: (app) => registry.find(app)?.permissions.includes('ai.ocr') ?? false,
+    files: files.bound,
+    models,
+    runtime,
+    shell,
+  });
+  /** Another tab may have deleted the model that is in memory here. */
+  const stopModels = topics.watch((topic) => {
+    const id = topic === 'models' && runtime.loaded();
+    if (!id) return;
+    models.core.list().then(
+      (list) => {
+        if (list.find((model) => model.id === id)?.status === 'none') runtime.unload(id);
+      },
+      (error: unknown) => console.error(error),
+    );
   });
   const storage = createStorage(named, files, env.storage, manager.appNames, models.bytes);
 
@@ -267,6 +288,7 @@ export async function composeCore(
     core,
     close: () => {
       unsubscribe();
+      stopModels();
       runtime.close();
       turn.close();
       manager.close();

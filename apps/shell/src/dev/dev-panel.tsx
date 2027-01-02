@@ -13,7 +13,9 @@ export function DevPanel({
   hooksController: ShellHooksController;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<Omit<FakeState, 'sync' | 'models' | 'downloadMs'>>({
+  const [state, setState] = useState<
+    Omit<FakeState, 'sync' | 'models' | 'downloadMs' | 'pages' | 'pageMs'>
+  >({
     empty: false,
     loading: false,
     error: undefined,
@@ -80,6 +82,11 @@ export function DevPanel({
       app: 'https://plugins.example.com/reading-list/manifest.json',
       usedBytes: 104 * 1024 * 1024,
     });
+  };
+
+  const triggerModel = async () => {
+    const signal = new AbortController().signal;
+    await hooksController.hooks.needModel({ app: 'journal', task: 'ocr', signal });
   };
 
   return (
@@ -192,6 +199,9 @@ export function DevPanel({
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => void triggerQuota()}>
                   Quota
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void triggerModel()}>
+                  Model
                 </Button>
               </div>
             </div>

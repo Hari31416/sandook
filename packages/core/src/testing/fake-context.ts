@@ -1,4 +1,4 @@
-import { SdkError } from '@sandook/sdk';
+import type { OcrPage, SdkError } from '@sandook/sdk';
 import type { AppInfo, AppKey, CoreTopic, Persistence, SyncStatus } from '../core.js';
 import type { FakeStore } from './fake-sdk.js';
 import type { sampleData } from './samples.js';
@@ -23,6 +23,9 @@ export interface FakeState {
   models: { downloaded: Record<string, string[]>; chosen?: string };
   /** How long a model takes to download. */
   downloadMs: number;
+  /** What `ai.ocr` reads in any file, and how long each page takes. */
+  pages: OcrPage[];
+  pageMs: number;
 }
 
 /** What the parts of the fake share. */

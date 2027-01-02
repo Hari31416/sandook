@@ -657,7 +657,7 @@ interface ModelInfo {
   description: string                // what it is good and bad at
   licence: { name: string; url: string; accept?: string }   // accept: what the user has to agree to first
   source: string                     // the host the files come from, to show
-  parts: { id: string; name: string; bytes: number; required: boolean }[]   // such as languages
+  parts: { id: string; name: string; bytes: number; required: boolean; suggested?: boolean }[]   // such as languages
 }
 ```
 
@@ -721,10 +721,11 @@ interface ModelState extends ModelInfo {
 interface ShellHooks {
   // ...
   /** No model is ready for the task. Resolves once one is, or to false if the user closed it. */
-  needModel(request: { app: AppKey; task: 'ocr' }): Promise<boolean>
+  needModel(request: { app: AppKey; task: 'ocr'; signal: AbortSignal }): Promise<boolean>
 }
 ```
 
+- The `signal` of `needModel` aborts when no app waits for the model any more, and the dialog closes. Calls that come while the dialog is open share it.
 - `CoreTopic` gets `'models'`.
 - `StorageUsage` gets `modelBytes`.
 
