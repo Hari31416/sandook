@@ -1,6 +1,6 @@
 # SDK contracts
 
-Status: agreed, 2026-12-31. Change it here first, then in code. Covers the manifest, records, files, actions, merge and sync. The AI contract is only sketched and gets fixed in milestone 3.
+Status: agreed, 2026-12-31. Change it here first, then in code. Covers the manifest, records, files, actions, merge and sync. The [AI](#ai) part is for milestone 3 and covers `ocr` only. `embed` and `generate` get fixed in milestone 4.
 
 Every part was checked against three apps: Notes, Scan and a habit tracker. See [Walkthrough](#walkthrough).
 
@@ -109,6 +109,7 @@ interface Sdk {
   route: { current(): Promise<string>; go(path: string): Promise<void>; watch(fn: (path: string) => void): Stop }
   theme: { watch(fn: (tokens: Record<string, string>) => void): Stop }
   net: Net
+  ai: Ai
 }
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -187,6 +188,7 @@ interface Files {
   remove(id: string): Promise<void>
   pick(options?: { accept?: string[]; multiple?: boolean }): Promise<FileInfo[]>
   export(id: string): Promise<void>
+  watch(fn: (changedIds: string[]) => void): Stop
 }
 
 interface FileInfo {
@@ -199,6 +201,8 @@ interface FileInfo {
 **Access.** An app sees a file only if it created it, the user picked it for the app, or an action delivered it. There is no "read all files" permission. Access syncs with the file, so a record pointing to a file works on every device.
 
 **`remove`** ends this app's access and does not erase the file, since another app may use it. Files that no app can reach show up in storage settings, where the user clears them.
+
+**`watch`** fires when the app gains or loses a file, and when content arrives from another device, so `here` may have changed.
 
 **Storage.** Content is stored once per SHA-256. The hash is not shown to apps, because it would reveal whether the user already has a known file. For the same reason `create` never reports a duplicate.
 
@@ -492,7 +496,7 @@ Records arrive first, so an app can see a file with `here: false` before its con
 - The whole file is checked against its SHA-256 before it joins the store. If it does not match, or runs past the size in its record, it is thrown away and asked for once more. After that the shell reports it.
 - Unfinished content is deleted once no record refers to it.
 
-An app is not told when content arrives: `watch` covers records, and the record has not changed. Scan is the first app that needs this, so `files.watch` is added in milestone 3.
+An app is not told when content arrives: `watch` covers records, and the record has not changed. Scan is the first app that needs this, so milestone 3 adds [`files.watch`](#files).
 
 ### Sync file
 
@@ -586,7 +590,9 @@ Starting limits, to revisit with real use:
 | Calls waiting per plugin | 1,000, then `quota` |
 | `net.fetch` | 50 MB each way, 2 minutes, then `cancelled` |
 | `net.fetch` calls per app | 6 at once and 26 waiting, then `quota` |
-| Plugin action | 5 minutes, then `cancelled` |
+| Plugin action | 5 minutes, then `cancelled`. Time spent waiting for `ai` does not count |
+| `ai` calls per app | 4 running or waiting, then `quota` |
+| `ai.ocr` | 500 pages, then `invalid` |
 | Plugin migration step | 30 seconds, then `cancelled` |
 | One `states` message | 500 records or 1 MB. One larger record goes alone |
 | One message received | 64 MB, then the link is dropped |
@@ -596,18 +602,142 @@ The core cannot stop a plugin from posting a huge message. It can only reject it
 
 **SDK version.** New methods do not raise `sdk`. Breaking changes do, and core supports the current version and the one before.
 
-## AI (sketch only)
+## AI
+
+Status: agreed, 2027-01-02. For [milestone 3](milestone-3.md).
+
+Apps ask for a task, not a model. The user picks the model in the shell. Everything runs on the device.
 
 ```ts
 interface Ai {
-  ocr(fileId: string, options?: { signal?: AbortSignal }): Promise<{ pages: { markdown: string }[] }>
+  ocr(fileId: string, options?: OcrOptions): Promise<OcrResult>
+}
+
+interface OcrOptions {
+  signal?: AbortSignal
+  onProgress?: (done: number, total: number) => void   // pages
+}
+
+interface OcrResult {
+  pages: OcrPage[]                   // in order, one for each page of the file
+  model: string                      // a name to show, such as "Tesseract"
+}
+
+interface OcrPage {
+  markdown: string                   // empty for a blank page
+  source: 'text' | 'ocr' | 'failed'  // text: taken from the PDF itself
+}
+```
+
+- **Permission.** `ocr` needs `ai.ocr`. Without it the call fails with `denied`, for internal apps too.
+- **Input** is a PDF or an image that the app can reach. `not-here` means the content is still on another device. Another type, a damaged file or a locked PDF fails with `invalid` and a message for the user.
+- **Text that is already there.** A PDF page with usable text is not read again, and has `source: 'text'`. The model reads the pages that are pictures.
+- **One bad page** does not fail the file. It comes back as `failed` with no text, and the app says which page it was.
+- **Same result, not the same text.** Two models, or two versions of one, can read a page differently. An app stores the text and does not read the file again to get it back.
+- **Older shells** have no `ai`. Every call fails with `unsupported`.
+
+**Across the sandbox**, the SDK client keeps `signal` and `onProgress` on the app's side. It sends a `cancel` message with the ID of the call, and the host sends `progress` messages with that ID. An app that closes cancels its calls.
+
+### When no model is ready
+
+The first call of a task opens a dialog in the shell. It shows the models for the task with their size, where they are downloaded from, and their licence. The call waits while the model downloads. If the user closes the dialog, it fails with `cancelled`.
+
+The choice is kept for each task and applies to every app. It is stored in the `local` table, so it never syncs.
+
+### Models
+
+A **model** is a list of files and the code that runs them. The list is part of the shell's build, and apps cannot add to it.
+
+```ts
+interface ModelInfo {
+  id: string
+  name: string
+  task: 'ocr'
+  description: string                // what it is good and bad at
+  licence: { name: string; url: string; accept?: string }   // accept: what the user has to agree to first
+  source: string                     // the host the files come from, to show
+  parts: { id: string; name: string; bytes: number; required: boolean }[]   // such as languages
+}
+```
+
+- **Files** are pinned by address, size and SHA-256. The address names a fixed version, never a branch.
+- **Storage.** Core keeps them in OPFS under `models/<sha256>`, apart from the files of apps. Two models that need the same file share it.
+- **Checking.** A file is checked when it is downloaded, and joins the store only if it matches. A file that arrives broken is thrown away and fetched once more, then the download fails.
+- **Resuming.** Files that are complete stay after a break. A file that was cut off starts again.
+- **Nothing is contacted** before the user starts a download. The host then sees the user's IP address and which model they want, and the dialog names it.
+- **Licences.** If `accept` is set, the download starts only after the user agrees to it. Core stores which licence text was accepted, and asks again if it changes.
+- **Deleting** a model stops what it is running and removes the files that no other model needs.
+- **Updates.** A new version of the shell can pin newer files. The old model is then shown as out of date, and keeps working only if the build still has the code for it. Otherwise the user downloads it again.
+- **Never in** a backup, a sync file or a sync.
+
+The models of milestone 3:
+
+| | Tesseract | OCRia-nano |
+|---|---|---|
+| Role | The default | Optional |
+| Good at | Printed English and Hindi | Layout, tables and many scripts |
+| Weak at | Tables, maths, handwriting | Maths |
+| Download | English 4 MB, Hindi 1 MB | 44 MB with Latin and Hindi scripts, 55 MB with all |
+| From | GitHub | Hugging Face |
+| Licence | Apache-2.0 | OCRia-nano Model License, which the user has to accept |
+
+The OCRia licence does not allow work for an organisation with more than $2M in revenue or funding, or use in a product that competes with LlamaIndex. The dialog says so in plain words and links to the full text. Indra is left out, because its licence also covers the text it produces.
+
+### Running
+
+- **One worker for each loaded model.** Unloading ends the worker, because that is the only thing that frees all its memory.
+- **One job at a time** on the CPU, in the order the calls came. Milestone 4 adds a separate queue for the GPU.
+- **Unloading when idle.** After 2 minutes without a job, and at once if another model has to load.
+- **Cancelling** ends the worker if the job has started, since the code inside cannot be interrupted. The next job loads the model again.
+- **One page at a time.** Pages are read in turn and each result leaves the worker at once, so a long file does not fill its memory.
+- **Crashes.** If the worker dies or runs out of memory, that page is marked `failed` and the next one starts in a new worker. Two in a row end the job with `internal`.
+- **Tabs.** Each tab has its own workers. A Web Lock lets one tab run a job at a time, so two tabs do not load two models.
+- **A hidden tab** goes on, but the browser may slow it down.
+
+### What the shell calls
+
+```ts
+interface Core {
+  // ...
+  models: {
+    list(): Promise<ModelState[]>
+    /** `acceptLicence` is needed when the model has `licence.accept`. */
+    download(id: string, options: { parts: string[]; acceptLicence?: boolean; signal?: AbortSignal;
+      onProgress?: (done: number, total: number) => void }): Promise<void>
+    remove(id: string, parts?: string[]): Promise<void>
+    choose(task: 'ocr', id: string): Promise<void>
+  }
+}
+
+interface ModelState extends ModelInfo {
+  status: 'none' | 'downloading' | 'ready' | 'outdated'
+  downloaded: string[]               // parts
+  chosen: boolean
+  loaded: boolean
+}
+
+interface ShellHooks {
+  // ...
+  /** No model is ready for the task. Resolves once one is, or to false if the user closed it. */
+  needModel(request: { app: AppKey; task: 'ocr' }): Promise<boolean>
+}
+```
+
+- `CoreTopic` gets `'models'`.
+- `StorageUsage` gets `modelBytes`.
+
+### Left for milestone 4 (sketch only)
+
+```ts
+interface Ai {
+  // ...
   embed(texts: string[]): Promise<Float32Array[]>
   generate(messages: { role: 'system' | 'user' | 'assistant'; text: string }[],
     options?: { signal?: AbortSignal; onText?: (delta: string) => void }): Promise<{ text: string }>
 }
 ```
 
-Apps ask for a task, not a model. The user picks the model in the shell. With an API key, the shell asks before it sends each app's data out for the first time.
+With an API key, the shell asks before it sends each app's data out for the first time.
 
 ## Walkthrough
 
@@ -665,9 +795,10 @@ Two devices edit one note offline, and both versions survive. The last opened no
     "pages": {
       "version": 1, "merge": "latest", "indexes": ["scan"],
       "schema": {
-        "type": "object", "required": ["scan", "number", "text"],
+        "type": "object", "required": ["scan", "number", "text", "source"],
         "properties": {
-          "scan": { "type": "string" }, "number": { "type": "integer" }, "text": { "type": "string" }
+          "scan": { "type": "string" }, "number": { "type": "integer" }, "text": { "type": "string" },
+          "source": { "enum": ["text", "ocr", "failed"] }
         }
       },
       "search": { "title": "text", "route": "/page/{id}" }
@@ -680,12 +811,12 @@ Two devices edit one note offline, and both versions survive. The last opened no
 }
 ```
 
-1. The user picks a PDF. `files.pick` returns its info, and `ai.ocr` returns the pages.
+1. The user picks a PDF. `files.pick` returns its info, and `ai.ocr` returns the pages. The first time, the shell asks which model to download.
 2. Scan stores the text with `files.create`, then writes the scan and its pages in one `batch`.
 3. "Send to..." calls `actions.send` with the text. The shell offers Notes, and the user picks it.
 4. Notes writes the note and returns `open: "/note/<id>"`.
 
-A second device may get the records before the PDF. `here: false` lets Scan show "still on your other device".
+A second device may get the records before the PDF. `here: false` lets Scan show "still on your other device", and `files.watch` tells it when the PDF has arrived.
 
 ### Habit tracker
 
